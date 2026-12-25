@@ -278,7 +278,8 @@ object AgentTools {
     private val fetchPageTool = AgentTool(
         name = "fetch_page",
         group = AgentToolGroup.SOURCE_DEBUG,
-        description = "抓取指定网页并返回清理后的文本，用于分析网站结构、搜索表单、列表或正文的HTML特征，从而推导规则",
+        description = "抓取指定网页或接口并返回 HTTP 状态、表单摘要、保留关键标签属性的精简 DOM（或原始 JSON）以及 pageId。" +
+            "支持自定义请求头、编码和 WebView 动态渲染；返回的 pageId 可供 inspect_page 和 test_rule 离线复用",
         parameters = objectParameters(
             properties = JsonObject().apply {
                 add(
@@ -302,6 +303,27 @@ object AgentTools {
                         addProperty("description", "可选，POST 请求体")
                     }
                 )
+                add(
+                    "headers",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，自定义请求头 JSON 对象字符串，如 {\"Referer\":\"https://...\"}")
+                    }
+                )
+                add(
+                    "charset",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，响应编码，如 UTF-8 或 GBK")
+                    }
+                )
+                add(
+                    "webView",
+                    JsonObject().apply {
+                        addProperty("type", "boolean")
+                        addProperty("description", "可选，是否使用 WebView 渲染动态页面，默认 false")
+                    }
+                )
             },
             required = arrayOf("url")
         ),
@@ -310,7 +332,137 @@ object AgentTools {
             if (url.isBlank()) {
                 "页面地址为空"
             } else {
-                fetchPage(url, arguments.getStringValue("method"), arguments.getStringValue("body"))
+                fetchPage(
+                    url = url,
+                    method = arguments.getStringValue("method"),
+                    body = arguments.getStringValue("body"),
+                    headers = arguments.getStringValue("headers"),
+                    charset = arguments.getStringValue("charset"),
+                    webView = arguments.getBooleanValue("webView", false)
+                )
+            }
+        }
+    )
+
+    private val inspectPageTool = AgentTool(
+        name = "inspect_page",
+        group = AgentToolGroup.SOURCE_DEBUG,
+        description = "离线检查已缓存页面（通过 fetch_page 或 debug_source_* 返回的 pageId）。" +
+            "可按 CSS 选择器定位元素、按关键词查找父级 DOM 上下文，或按 offset 分页查看截断内容，零网络开销",
+        parameters = objectParameters(
+            properties = JsonObject().apply {
+                add(
+                    "pageId",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "缓存页面 ID，例如 p1")
+                    }
+                )
+                add(
+                    "selector",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，CSS 选择器，如 .book-list li 或 form")
+                    }
+                )
+                add(
+                    "keyword",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，在页面中搜索包含该关键词的元素及其父级 DOM 结构")
+                    }
+                )
+                add(
+                    "offset",
+                    JsonObject().apply {
+                        addProperty("type", "integer")
+                        addProperty("description", "可选，无 selector/keyword 时的字符分页偏移量，默认 0")
+                    }
+                )
+            },
+            required = arrayOf("pageId")
+        ),
+        execute = { arguments ->
+            inspectPage(
+                pageId = arguments.getStringValue("pageId"),
+                selector = arguments.getStringValue("selector"),
+                keyword = arguments.getStringValue("keyword"),
+                offset = arguments.getIntValue("offset", 0)
+            )
+        }
+    )
+
+    private val testRuleTool = AgentTool(
+        name = "test_rule",
+        group = AgentToolGroup.SOURCE_DEBUG,
+        description = "在已缓存页面（pageId）上用 Legado 真实 AnalyzeRule 引擎离线沙盒测试规则（CSS/XPath/JSONPath/正则/@js:）。" +
+            "可传入 listRule 测试列表命中数并在前若干项上测试字段 rule，零网络开销快速验证选择器",
+        parameters = objectParameters(
+            properties = JsonObject().apply {
+                add(
+                    "pageId",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "缓存页面 ID，例如 p1")
+                    }
+                )
+                add(
+                    "rule",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "要测试的 Legado 规则表达式，如 tag.a.0@text、$.data.name、class.content@html")
+                    }
+                )
+                add(
+                    "listRule",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，列表规则（如 class.item 或 $.list[*]）；提供时会先解析列表再对前若干项执行 rule")
+                    }
+                )
+                add(
+                    "maxItems",
+                    JsonObject().apply {
+                        addProperty("type", "integer")
+                        addProperty("description", "可选，列表样例返回条数，默认 5，最大 10")
+                    }
+                )
+            },
+            required = arrayOf("pageId", "rule")
+        ),
+        execute = { arguments ->
+            testRule(
+                pageId = arguments.getStringValue("pageId"),
+                rule = arguments.getStringValue("rule"),
+                listRule = arguments.getStringValue("listRule"),
+                maxItems = arguments.getIntValue("maxItems", 5)
+            )
+        }
+    )
+
+    private val patchBookSourceTool = AgentTool(
+        name = "patch_book_source",
+        group = AgentToolGroup.SOURCE_DEBUG,
+        description = "按 JSON Merge Patch 局部增量更新当前书源草稿，只传需要新增或修改的字段（支持嵌套合并，传 null 删除字段），" +
+            "比 update_book_source 更省 token 且不易误删其他规则",
+        parameters = objectParameters(
+            properties = JsonObject().apply {
+                add(
+                    "patchJson",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "局部书源 JSON 对象，如 {\"searchUrl\":\"/search?q={{key}}\",\"ruleSearch\":{\"bookList\":\"class.item\",\"name\":\"tag.a@text\"}}")
+                    }
+                )
+            },
+            required = arrayOf("patchJson")
+        ),
+        execute = { arguments ->
+            val patchJson = arguments.getStringValue("patchJson")
+            if (patchJson.isBlank()) {
+                "patchJson 为空"
+            } else {
+                patchBookSource(patchJson)
             }
         }
     )
@@ -477,12 +629,22 @@ object AgentTools {
     private val saveBookSourceTool = AgentTool(
         name = "save_book_source",
         group = AgentToolGroup.SOURCE_DEBUG,
-        description = "校验并保存当前书源草稿。依次验证搜索、详情、目录、正文，全部通过后保存到AI生成分组。失败时返回具体原因，可继续修正规则后重试",
+        description = "校验并保存当前书源草稿。依次验证搜索（或发现）、详情、目录、正文，全部通过后保存到对应分组。可传 testKeyword 指定校验用搜索词",
         parameters = objectParameters(
-            properties = JsonObject(),
+            properties = JsonObject().apply {
+                add(
+                    "testKeyword",
+                    JsonObject().apply {
+                        addProperty("type", "string")
+                        addProperty("description", "可选，用于保存前搜索校验的测试书名/关键词；省略时优先使用刚调试成功的搜索词或 checkKeyWord")
+                    }
+                )
+            },
             required = arrayOf()
         ),
-        execute = { saveBookSource() }
+        execute = { arguments ->
+            saveBookSource(arguments.getStringValue("testKeyword").takeIf { it.isNotBlank() })
+        }
     )
 
     private val readingReportTool = AgentTool(
@@ -724,6 +886,9 @@ object AgentTools {
         createBookSourceTool,
         editBookSourceTool,
         fetchPageTool,
+        inspectPageTool,
+        testRuleTool,
+        patchBookSourceTool,
         updateBookSourceTool,
         debugSourceSearchTool,
         debugSourceBookInfoTool,

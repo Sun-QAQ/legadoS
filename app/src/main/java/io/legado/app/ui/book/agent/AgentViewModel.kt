@@ -26,6 +26,7 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
+import io.legado.app.help.source.exploreKinds
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallStrResponse
@@ -306,6 +307,8 @@ class AgentViewModel @JvmOverloads constructor(
     private var draftSource: BookSource? = null
     private var editingSource: BookSource? = null
     private var savedSourceResult: String? = null
+    private var lastDebugSearchKey: String? = null
+    private val pageSnapshotCache = PageSnapshotCache()
     private val readingTools by lazy { ReadingTools(context) }
     internal var bookQuestionContext: BookQuestionContext? = null
     private val modelPersonaId get() = _currentPersonaId.value.takeIf { bookQuestionContext == null }
@@ -692,6 +695,8 @@ class AgentViewModel @JvmOverloads constructor(
         draftSource = null
         editingSource = null
         savedSourceResult = null
+        lastDebugSearchKey = null
+        pageSnapshotCache.clear()
         _currentConversationId.value = null
         _currentConversationTitle.value = null
         openCodeGoSessionId = UUID.randomUUID().toString()
@@ -1880,13 +1885,15 @@ class AgentViewModel @JvmOverloads constructor(
     private suspend fun runBookSourceAgent(task: String, initialize: suspend () -> String): String {
         val supplier = currentSupplier ?: return getString(R.string.agent_no_supplier)
         val disabled = BookSourceAgent.disabledTools(disabledPersonaTools())
-        if ("update_book_source" in disabled || "save_book_source" in disabled) {
+        if (("update_book_source" in disabled && "patch_book_source" in disabled) || "save_book_source" in disabled) {
             return "书源子代理无法执行：更新草稿或保存书源工具已禁用，未修改书源。"
         }
         val stepId = startStep("书源子代理", task.ifBlank { "分析页面、编写规则、调试并保存" })
         draftSource = null
         editingSource = null
         savedSourceResult = null
+        lastDebugSearchKey = null
+        pageSnapshotCache.clear()
         return try {
             val guide = initialize()
             currentCoroutineContext().ensureActive()
@@ -1932,6 +1939,8 @@ class AgentViewModel @JvmOverloads constructor(
             draftSource = null
             editingSource = null
             savedSourceResult = null
+            lastDebugSearchKey = null
+            pageSnapshotCache.clear()
         }
     }
 
@@ -1939,7 +1948,8 @@ class AgentViewModel @JvmOverloads constructor(
         val stepId = startStep(getString(R.string.agent_step_source_draft))
         return try {
             val siteUrl = url.trim().trimEnd('/')
-            val (finalUrl, html) = fetchSiteHtml(siteUrl)
+            val snapshot = fetchSiteSnapshot(siteUrl)
+            val finalUrl = snapshot.url
             if (withContext(Dispatchers.IO) { appDb.bookSourceDao.getBookSource(finalUrl) } != null) {
                 throw NoStackTraceException("该地址已有书源，请使用 edit_book_source 修改已有书源")
             }
@@ -1960,7 +1970,7 @@ class AgentViewModel @JvmOverloads constructor(
             )
             SOURCE_CREATE_GUIDE
                 .replace("{siteUrl}", finalUrl)
-                .replace("{html}", html)
+                .replace("{html}", BookSourcePageInspector.formatFetchResult(snapshot, maxChars = 12_000))
                 .replace("{referenceSources}", referenceSources)
                 .replace("{draftJson}", GSON.toJson(draftSource))
         } catch (e: Exception) {
@@ -1971,20 +1981,19 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    override suspend fun fetchPage(url: String, method: String?, body: String?): String {
+    override suspend fun fetchPage(
+        url: String,
+        method: String?,
+        body: String?,
+        headers: String?,
+        charset: String?,
+        webView: Boolean
+    ): String {
         val stepId = startStep(getString(R.string.agent_step_source_debug), "fetch_page $url")
         return try {
             val result = withContext(Dispatchers.IO) {
                 val source = draftSource ?: BookSource().apply { bookSourceUrl = url }
-                val ruleUrl = if (method.equals("POST", true) && !body.isNullOrBlank()) {
-                    val option = JsonObject().apply {
-                        addProperty("method", "POST")
-                        addProperty("body", body)
-                    }
-                    "$url,$option"
-                } else {
-                    url
-                }
+                val ruleUrl = buildFetchRuleUrl(url, method, body, headers, charset, webView)
                 val analyzeUrl = AnalyzeUrl(
                     mUrl = ruleUrl,
                     baseUrl = source.bookSourceUrl,
@@ -1992,17 +2001,112 @@ class AgentViewModel @JvmOverloads constructor(
                     coroutineContext = coroutineContext
                 )
                 val res = analyzeUrl.getStrResponseAwait()
-                buildString {
-                    append("请求地址：${res.url}\n")
-                    append("HTML片段：\n")
-                    append(cleanHtmlText(res.body.orEmpty(), SOURCE_HTML_HINT_LENGTH))
-                }
+                val snapshot = pageSnapshotCache.put(
+                    url = res.url,
+                    body = res.body.orEmpty(),
+                    statusCode = res.code(),
+                    contentType = res.headers()["Content-Type"].orEmpty()
+                )
+                BookSourcePageInspector.formatFetchResult(snapshot, maxChars = SOURCE_HTML_HINT_LENGTH)
             }
             finishStep(stepId)
             result
         } catch (e: Exception) {
             failStep(stepId, e)
             "页面获取失败：${e.localizedMessage ?: e.message ?: "未知错误"}"
+        }
+    }
+
+    private fun buildFetchRuleUrl(
+        url: String,
+        method: String?,
+        body: String?,
+        headers: String?,
+        charset: String?,
+        webView: Boolean
+    ): String {
+        val option = JsonObject()
+        if (method.equals("POST", true)) {
+            option.addProperty("method", "POST")
+            if (!body.isNullOrBlank()) {
+                option.addProperty("body", body)
+            }
+        }
+        if (!headers.isNullOrBlank()) {
+            val headerObj = runCatching { JsonParser.parseString(headers).asJsonObject }.getOrNull()
+                ?: throw NoStackTraceException("headers 必须是合法的 JSON 对象")
+            option.add("headers", headerObj)
+        }
+        if (!charset.isNullOrBlank()) {
+            option.addProperty("charset", charset.trim())
+        }
+        if (webView) {
+            option.addProperty("webView", true)
+        }
+        return if (option.size() > 0 && !url.contains(",{")) {
+            "$url,$option"
+        } else {
+            url
+        }
+    }
+
+    override suspend fun inspectPage(
+        pageId: String,
+        selector: String?,
+        keyword: String?,
+        offset: Int
+    ): String {
+        val snapshot = pageSnapshotCache.get(pageId)
+            ?: return "未找到缓存页面 $pageId，请先调用 fetch_page 抓取页面。"
+        return withContext(Dispatchers.IO) {
+            BookSourcePageInspector.inspect(
+                snapshot = snapshot,
+                selector = selector,
+                keyword = keyword,
+                offset = offset,
+                maxChars = SOURCE_HTML_HINT_LENGTH
+            )
+        }
+    }
+
+    override suspend fun testRule(
+        pageId: String,
+        rule: String,
+        listRule: String?,
+        maxItems: Int
+    ): String {
+        val snapshot = pageSnapshotCache.get(pageId)
+            ?: return GSON.toJson(mapOf("ok" to false, "error" to "未找到缓存页面 $pageId，请先调用 fetch_page。"))
+        return withContext(Dispatchers.IO) {
+            BookSourceRuleTester.test(
+                snapshot = snapshot,
+                source = draftSource,
+                rule = rule,
+                listRule = listRule,
+                maxItems = maxItems
+            )
+        }
+    }
+
+    override suspend fun patchBookSource(patchJson: String): String {
+        val stepId = startStep(getString(R.string.agent_step_source_update), "patch_book_source")
+        val current = draftSource
+        if (current == null) {
+            failStep(stepId, NoStackTraceException(getString(R.string.agent_source_no_draft)))
+            return getString(R.string.agent_source_no_draft)
+        }
+        return try {
+            val patched = BookSourcePatcher.applyPatch(current, patchJson, editingSource)
+            draftSource = patched.source
+            finishStep(stepId, summary = patched.source.bookSourceName)
+            buildString {
+                appendLine("已局部更新书源草稿：${patched.source.bookSourceName}（地址：${patched.source.bookSourceUrl}）")
+                appendLine("变更字段：${patched.changedKeys.joinToString(", ")}")
+                append(missingRuleHint(patched.source).trimEnd())
+            }
+        } catch (e: Exception) {
+            failStep(stepId, e)
+            "书源局部更新失败：${e.localizedMessage ?: e.message ?: "格式错误"}"
         }
     }
 
@@ -2070,6 +2174,7 @@ class AgentViewModel @JvmOverloads constructor(
                     fetchResolvedHtml(source, key)
                 }
             } else {
+                lastDebugSearchKey = key
                 val result = books.take(10).map { it.toToolResult() }
                 finishStep(
                     stepId,
@@ -2199,7 +2304,7 @@ class AgentViewModel @JvmOverloads constructor(
                 buildString {
                     append("正文长度：${content.length}\n")
                     append("正文预览：\n")
-                    append(cleanHtmlText(content, SOURCE_CONTENT_PREVIEW_LENGTH))
+                    append(HtmlDomSlimmer.cleanPlainText(content, SOURCE_CONTENT_PREVIEW_LENGTH))
                 }
             }
             finishStep(stepId)
@@ -2211,7 +2316,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    override suspend fun saveBookSource(): String {
+    override suspend fun saveBookSource(testKeyword: String?): String {
         val stepId = startStep(getString(R.string.agent_step_source_save))
         val source = draftSource
         if (source == null) {
@@ -2219,7 +2324,7 @@ class AgentViewModel @JvmOverloads constructor(
             return getString(R.string.agent_source_no_draft)
         }
         return try {
-            validateBookSource(source)
+            validateBookSource(source, testKeyword)
             BookSourceAgent.preserveSourceSettings(source, editingSource)
             source.lastUpdateTime = System.currentTimeMillis()
             withContext(Dispatchers.IO) {
@@ -2313,7 +2418,14 @@ class AgentViewModel @JvmOverloads constructor(
         val parsed = if (name == BookQuestionContext.CURRENT_CHAPTER_TOOL) {
             requireNotNull(questionContext).currentChapterArguments()
         } else {
-            runCatching { JsonParser.parseString(arguments).asJsonObject }.getOrDefault(JsonObject())
+            when (val validation = AgentToolArgumentValidator.parseAndValidate(tool, arguments)) {
+                is AgentToolArgumentValidator.ValidationResult.Valid -> validation.arguments
+                is AgentToolArgumentValidator.ValidationResult.Invalid -> {
+                    val failStepId = startStep(getString(R.string.agent_step_tool_calling, name), "参数校验失败")
+                    failStep(failStepId, NoStackTraceException("参数格式或必填字段错误"))
+                    return ExecutedAgentTool(validation.errorMessage)
+                }
+            }
         }
         val resultToolName = if (name == BookQuestionContext.CURRENT_CHAPTER_TOOL) "read_book_content" else name
         val stepId = startStep(
@@ -2350,12 +2462,19 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun isToolFailure(name: String, result: String): Boolean {
+        val structuredFailed = runCatching {
+            val trimmed = result.trimStart()
+            trimmed.startsWith("{") && JsonParser.parseString(trimmed).asJsonObject.get("ok")?.asBoolean == false
+        }.getOrDefault(false)
+        if (structuredFailed) return true
         return (name == "web_search" && (
             result.startsWith(getString(R.string.agent_search_not_configured)) ||
                 result.startsWith(getString(R.string.agent_web_search_failed, ""))
             )) ||
             (name == "create_book_source" && !result.startsWith("书源创建成功")) ||
             (name == "edit_book_source" && !result.startsWith("书源编辑成功")) ||
+            (name == "patch_book_source" && result.startsWith("书源局部更新失败")) ||
+            (name == "update_book_source" && result.startsWith("书源JSON解析失败")) ||
             (name == "save_book_source" && result.startsWith("书源保存失败")) ||
             (name == "create_ai_book" && result.startsWith("小说创作失败")) ||
             (name == AgentSkills.READ_SKILL_TOOL && result.startsWith("读取 Skill 失败")) ||
@@ -2384,6 +2503,29 @@ class AgentViewModel @JvmOverloads constructor(
                 args.get("url")?.takeIf { !it.isJsonNull }?.asString
                     ?.takeIf { it.isNotBlank() }
                     ?.let { "url=$it" }
+            "inspect_page" -> buildString {
+                args.get("pageId")?.takeIf { !it.isJsonNull }?.asString?.let { append("pageId=$it") }
+                args.get("selector")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    if (isNotEmpty()) append(", ")
+                    append("selector=$it")
+                }
+                args.get("keyword")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    if (isNotEmpty()) append(", ")
+                    append("keyword=$it")
+                }
+            }.takeIf { it.isNotBlank() }
+            "test_rule" -> buildString {
+                args.get("pageId")?.takeIf { !it.isJsonNull }?.asString?.let { append("pageId=$it") }
+                args.get("listRule")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    if (isNotEmpty()) append(", ")
+                    append("list=$it")
+                }
+                args.get("rule")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    if (isNotEmpty()) append(", ")
+                    append("rule=$it")
+                }
+            }.takeIf { it.isNotBlank() }
+            "patch_book_source" -> "局部更新书源草稿"
             "update_book_source" -> "更新书源草稿"
             "edit_book_source" -> args.get("sourceUrl")?.takeIf { !it.isJsonNull }?.asString
             "debug_source_search" -> args.get("key")?.takeIf { !it.isJsonNull }?.asString
@@ -2460,7 +2602,18 @@ class AgentViewModel @JvmOverloads constructor(
                 }
             }
             "create_book_source", "edit_book_source" -> result.take(160)
-            "update_book_source" -> "草稿已更新"
+            "patch_book_source", "update_book_source" -> result.lineSequence().firstOrNull()?.take(80) ?: "草稿已更新"
+            "inspect_page" -> result.lineSequence().firstOrNull()?.take(80)
+            "test_rule" -> {
+                val parsed = runCatching { JsonParser.parseString(result).asJsonObject }.getOrNull()
+                if (parsed != null && parsed.get("ok")?.asBoolean == true) {
+                    parsed.get("listCount")?.takeIf { !it.isJsonNull }?.asInt?.let { "命中 $it 项" }
+                        ?: "解析成功（${parsed.get("length")?.asInt ?: 0} 字符）"
+                } else {
+                    parsed?.get("error")?.takeIf { !it.isJsonNull }?.asString?.take(80)
+                        ?: result.lineSequence().firstOrNull()?.take(80)
+                }
+            }
             "debug_source_search" -> {
                 val parsed = runCatching { JsonParser.parseString(result) }.getOrNull()
                 if (parsed is JsonArray) {
@@ -3354,19 +3507,8 @@ class AgentViewModel @JvmOverloads constructor(
         return source
     }
 
-    private fun cleanHtmlText(html: String, max: Int): String {
-        return html
-            .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("<br\\s*/?\\s*>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<[^>]+>"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(max)
-    }
-
     /**
-     * 解析书源草稿的搜索地址（替换 {{key}} 等占位符）并抓取HTML，供调试失败时定位规则
+     * 解析书源草稿的搜索地址（替换 {{key}} 等占位符）并抓取保留 DOM 结构的 HTML，同时写入页面缓存。
      */
     private suspend fun fetchResolvedHtml(source: BookSource, key: String?): String {
         return try {
@@ -3379,18 +3521,20 @@ class AgentViewModel @JvmOverloads constructor(
                 coroutineContext = coroutineContext
             )
             val res = analyzeUrl.getStrResponseAwait()
-            buildString {
-                append("搜索地址：${res.url}\n")
-                append("HTML片段：\n")
-                append(cleanHtmlText(res.body.orEmpty(), SOURCE_HTML_HINT_LENGTH))
-            }
+            val snapshot = pageSnapshotCache.put(
+                url = res.url,
+                body = res.body.orEmpty(),
+                statusCode = res.code(),
+                contentType = res.headers()["Content-Type"].orEmpty()
+            )
+            BookSourcePageInspector.formatFetchResult(snapshot, maxChars = SOURCE_HTML_HINT_LENGTH)
         } catch (e: Exception) {
             "无法获取搜索页：${e.localizedMessage ?: e.message ?: "未知错误"}"
         }
     }
 
     /**
-     * 直接用书源草稿抓取指定网页HTML，供调试失败时定位规则
+     * 直接用书源草稿抓取指定网页保留 DOM 结构的 HTML，同时写入页面缓存供 inspect_page / test_rule 复用。
      */
     private suspend fun fetchPageHtml(source: BookSource, url: String): String {
         return try {
@@ -3401,17 +3545,19 @@ class AgentViewModel @JvmOverloads constructor(
                 coroutineContext = coroutineContext
             )
             val res = analyzeUrl.getStrResponseAwait()
-            buildString {
-                append("请求地址：${res.url}\n")
-                append("HTML片段：\n")
-                append(cleanHtmlText(res.body.orEmpty(), SOURCE_HTML_HINT_LENGTH))
-            }
+            val snapshot = pageSnapshotCache.put(
+                url = res.url,
+                body = res.body.orEmpty(),
+                statusCode = res.code(),
+                contentType = res.headers()["Content-Type"].orEmpty()
+            )
+            BookSourcePageInspector.formatFetchResult(snapshot, maxChars = SOURCE_HTML_HINT_LENGTH)
         } catch (e: Exception) {
             "无法获取页面：${e.localizedMessage ?: e.message ?: "未知错误"}"
         }
     }
 
-    private suspend fun fetchSiteHtml(url: String): Pair<String, String> {
+    private suspend fun fetchSiteSnapshot(url: String): PageSnapshot {
         val candidates = if (url.startsWith("http://") || url.startsWith("https://")) {
             listOf(url)
         } else {
@@ -3424,12 +3570,12 @@ class AgentViewModel @JvmOverloads constructor(
                 }
                 val html = response.body.orEmpty()
                 if (html.isNotBlank()) {
-                    val cleanHtml = html
-                        .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
-                        .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
-                        .replace(Regex("\\s+"), " ")
-                        .take(40_000)
-                    return response.url() to cleanHtml
+                    return pageSnapshotCache.put(
+                        url = response.url(),
+                        body = html,
+                        statusCode = response.code(),
+                        contentType = response.headers()["Content-Type"].orEmpty()
+                    )
                 }
             } catch (e: Exception) {
                 AppLog.put("Agent 获取网站HTML失败: $candidate", e)
@@ -3477,13 +3623,28 @@ class AgentViewModel @JvmOverloads constructor(
         return source
     }
 
-    private suspend fun validateBookSource(source: BookSource) {
-        val keyword = source.getCheckKeyword("斗破苍穹")
-        val books = withTimeout(30_000L) {
-            WebBook.searchBookAwait(source, keyword)
-        }
-        if (books.isEmpty()) {
-            throw NoStackTraceException("搜索无结果")
+    private suspend fun validateBookSource(source: BookSource, explicitKeyword: String? = null) {
+        val books = if (!source.searchUrl.isNullOrBlank()) {
+            val keyword = BookSourceAgent.resolveValidationKeyword(explicitKeyword, source, lastDebugSearchKey)
+            withTimeout(30_000L) {
+                WebBook.searchBookAwait(source, keyword)
+            }.also {
+                if (it.isEmpty()) {
+                    throw NoStackTraceException("搜索无结果（测试词：$keyword）。可在 save_book_source 传入有效 testKeyword 或设置 ruleSearch.checkKeyWord")
+                }
+            }
+        } else if (!source.exploreUrl.isNullOrBlank()) {
+            val exploreUrl = source.exploreKinds().firstOrNull { !it.url.isNullOrBlank() }?.url
+                ?: throw NoStackTraceException("未配置有效搜索或发现地址")
+            withTimeout(30_000L) {
+                WebBook.exploreBookAwait(source, exploreUrl)
+            }.also {
+                if (it.isEmpty()) {
+                    throw NoStackTraceException("发现页无结果")
+                }
+            }
+        } else {
+            throw NoStackTraceException("searchUrl 和 exploreUrl 不能同时为空")
         }
         val book = books.first().toBook()
         if (book.tocUrl.isBlank()) {
@@ -3508,7 +3669,7 @@ class AgentViewModel @JvmOverloads constructor(
                 needSave = false
             )
         }
-        if (content.isBlank() || content == firstChapter.url) {
+        if (content.isBlank() || (source.bookSourceType == 0 && content == firstChapter.url)) {
             throw NoStackTraceException("正文内容为空")
         }
     }
@@ -3560,8 +3721,8 @@ class AgentViewModel @JvmOverloads constructor(
         private const val MAX_SEARCH_PAGE_SIZE = 20
         private const val FIRST_SEARCH_SOURCE_LIMIT = 100
         private const val SEARCH_SOURCE_BATCH_SIZE = 100
-        private const val DEFAULT_MAX_ROUNDS = 3
-        private const val SOURCE_HTML_HINT_LENGTH = 6000
+        private const val DEFAULT_MAX_ROUNDS = 8
+        private const val SOURCE_HTML_HINT_LENGTH = 10_000
         private const val SOURCE_CONTENT_PREVIEW_LENGTH = 1000
         private const val AI_GENERATED_GROUP = "AI生成"
         private const val MAX_SOURCE_LIST_LIMIT = 50
@@ -3608,24 +3769,20 @@ class AgentViewModel @JvmOverloads constructor(
                     "7. 相对链接(如 /book/1.html、a.html)会自动拼接bookSourceUrl，不需要补全域名；目录或正文分页用nextTocUrl/nextContentUrl。\n" +
                     "8. 需要登录态或防盗链时，在header中补Referer/User-Agent/Cookie；仍无法解决就如实说明，不要编造规则。\n\n" +
                     "流程：\n" +
-                    "1. 分析首页HTML，找到搜索表单/搜索链接（搜索接口、关键字参数名）。\n" +
-                    "2. 用 fetch_page 访问搜索页（把测试词\"遮天\"代入），查看搜索结果的HTML结构。\n" +
-                    "3. 编写搜索规则：调用 update_book_source 写入 searchUrl（{{key}} 表示关键字，{{page}} 表示页码；" +
-                    "POST 用 url,{\"method\":\"POST\",\"body\":\"key=xxx\"}）和 ruleSearch（bookList/name/author/bookUrl/coverUrl/intro/lastChapter，JSON对象格式）。\n" +
-                    "4. 调用 debug_source_search(\"遮天\") 调试搜索；解析到书籍列表则继续，否则回到第2步修正 searchUrl 或 ruleSearch。\n" +
-                    "5. 取搜索结果中一本的 bookUrl，用 fetch_page 访问详情页，查看详情页HTML结构。\n" +
-                    "6. 编写详情规则：调用 update_book_source 写入 ruleBookInfo（name/author/intro/coverUrl/tocUrl）。\n" +
-                    "7. 调用 debug_source_book_info(bookUrl) 调试详情；解析到书名则继续，否则回到第5步修正 ruleBookInfo。\n" +
-                    "8. 取 tocUrl 用 fetch_page 访问目录页，查看章节列表HTML，编写 ruleToc（chapterList/chapterName/chapterUrl）。\n" +
-                    "9. 调用 debug_source_toc(tocUrl) 调试目录；解析到章节列表则继续，否则回到第8步修正 ruleToc。\n" +
-                    "10. 取某一章的章节url用 fetch_page 访问正文页，查看正文HTML，编写 ruleContent（content/title/author）。\n" +
-                    "11. 调用 debug_source_content(chapterUrl) 调试正文；解析到正文则继续，否则回到第10步修正 ruleContent。\n" +
-                    "12. 全部调试通过后调用 save_book_source 校验并保存，完成等待。\n\n" +
-                    "常见问题排查：列表规则解析不到时先看返回的HTML片段确认选择器是否命中；搜索无结果时检查{{key}}参数名与请求方式；" +
-                    "正文为空时确认内容是否由JS动态渲染；详情页取不到tocUrl时改用bookUrlPattern或补充ruleBookInfo的tocUrl。" +
+                    "1. 分析首页精简 DOM 与表单摘要（pageId=p1），找到搜索表单/搜索接口与关键字参数名；必要时用 inspect_page 查看更多片段。\n" +
+                    "2. 用 fetch_page 访问搜索页（代入合适的真实书名测试词；若页面需 JS 渲染可传 webView=true），获取搜索页的 pageId 与精简 DOM/JSON。\n" +
+                    "3. 用 test_rule(pageId, rule, listRule) 离线沙盒验证 bookList、name、author、bookUrl 等选择器，确认命中准确后再调用 patch_book_source 局部写入 searchUrl 和 ruleSearch。\n" +
+                    "4. 调用 debug_source_search(测试词) 做端到端搜索验证；失败时利用返回的 pageId 结合 inspect_page/test_rule 定位并修正。\n" +
+                    "5. 取搜索结果的 bookUrl，用 fetch_page → test_rule → patch_book_source 编写 ruleBookInfo，再调用 debug_source_book_info(bookUrl) 验证。\n" +
+                    "6. 取 tocUrl，用 fetch_page → test_rule → patch_book_source 编写 ruleToc，再调用 debug_source_toc(tocUrl) 验证。\n" +
+                    "7. 取章节 url，用 fetch_page → test_rule → patch_book_source 编写 ruleContent，再调用 debug_source_content(chapterUrl) 验证。\n" +
+                    "8. 全部调试通过后调用 save_book_source(testKeyword=已测通的搜索词) 校验并保存。\n\n" +
+                    "常见问题排查：优先用 inspect_page(pageId, keyword=...) 定位包含目标书名/章节名的真实父级 DOM；" +
+                    "用 test_rule 快速验证选择器后再 patch_book_source，避免盲猜和重复输出完整 JSON；" +
+                    "正文或列表为空时检查是否为 JSON 接口（用 JSONPath 如 $.data.list[*]）或需 webView=true 动态渲染。" +
                     "ruleSearch、ruleBookInfo、ruleToc、ruleContent 必须使用JSON对象格式。\n\n" +
                     "重要：请自主连续调用工具完成全部步骤，不要中途停下向用户解释，直到 save_book_source 成功。" +
-                    "某步失败就根据返回的HTML修正对应规则后立即重试。"
+                    "某步失败就根据返回的 pageId 和 DOM 修正对应规则后立即重试。"
     }
 
 }

@@ -32,7 +32,30 @@ interface AgentToolContext {
 
     suspend fun editBookSource(sourceUrl: String, task: String): String
 
-    suspend fun fetchPage(url: String, method: String?, body: String?): String
+    suspend fun fetchPage(
+        url: String,
+        method: String?,
+        body: String?,
+        headers: String? = null,
+        charset: String? = null,
+        webView: Boolean = false
+    ): String
+
+    suspend fun inspectPage(
+        pageId: String,
+        selector: String?,
+        keyword: String?,
+        offset: Int
+    ): String
+
+    suspend fun testRule(
+        pageId: String,
+        rule: String,
+        listRule: String?,
+        maxItems: Int
+    ): String
+
+    suspend fun patchBookSource(patchJson: String): String
 
     suspend fun updateBookSource(sourceJson: String): String
 
@@ -44,7 +67,7 @@ interface AgentToolContext {
 
     suspend fun debugSourceContent(chapterUrl: String, bookUrl: String?, tocUrl: String?): String
 
-    suspend fun saveBookSource(): String
+    suspend fun saveBookSource(testKeyword: String? = null): String
 
     suspend fun createPersona(name: String, prompt: String): String
 
