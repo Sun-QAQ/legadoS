@@ -245,10 +245,4 @@ object ImageEnhanceEngine {
             if (cacheFile.exists()) cacheFile.delete()
         }
     }
-
-    fun clearAiSrDiskCache() {
-        runCatching {
-            File(appCtx.cacheDir, AI_SR_DISK_CACHE_DIR).deleteRecursively()
-        }
-    }
 }

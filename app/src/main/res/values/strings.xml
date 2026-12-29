@@ -1217,7 +1217,4 @@
     <string name="help_detail_copy_all">Copy full text</string>
     <string name="help_detail_scroll_top">Back to top</string>
     <string name="help_detail_load_error">Failed to load help document</string>
-    <string name="jf_convert_o">Off</string>
-    <string name="jf_convert_f">Simplified to traditional</string>
-    <string name="jf_convert_j">Traditional to simplified</string>
 </resources>

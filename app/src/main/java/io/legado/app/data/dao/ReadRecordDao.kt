@@ -10,26 +10,6 @@ interface ReadRecordDao {
     @get:Query("select * from readRecord")
     val all: List<ReadRecord>
 
-    @get:Query(
-        """
-        select r.bookName, r.readTime, r.lastRead, b.coverUrl, b.author, b.origin
-        from (
-            select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
-            from readRecord
-            group by bookName
-        ) r
-        left join (
-            select name,
-                max(case when customCoverUrl is null or customCoverUrl = '' then coverUrl else customCoverUrl end) as coverUrl,
-                max(author) as author,
-                max(origin) as origin
-            from books
-            group by name
-        ) b on b.name = r.bookName
-        order by r.bookName collate localized"""
-    )
-    val allShow: List<ReadRecordShow>
-
     @get:Query("select sum(readTime) from readRecord")
     val allTime: Long
 

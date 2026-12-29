@@ -4,10 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.text.TextPaint
-import android.text.TextUtils
-import androidx.annotation.ColorInt
 import androidx.annotation.FloatRange
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -15,7 +11,6 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
 import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
-import com.google.zxing.MultiFormatWriter
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.Result
 import com.google.zxing.WriterException
@@ -231,16 +226,6 @@ object QRCodeUtils {
     /**
      * 解析二维码图片
      * @param bitmapPath 需要解析的图片路径
-     * @return
-     */
-    fun parseQRCode(bitmapPath: String?): String? {
-        val result = parseQRCodeResult(bitmapPath)
-        return result?.text
-    }
-
-    /**
-     * 解析二维码图片
-     * @param bitmapPath 需要解析的图片路径
      * @param reqWidth 请求目标宽度，如果实际图片宽度大于此值，会自动进行压缩处理，当 reqWidth 和 reqHeight都小于或等于0时，则不进行压缩处理
      * @param reqHeight 请求目标高度，如果实际图片高度大于此值，会自动进行压缩处理，当 reqWidth 和 reqHeight都小于或等于0时，则不进行压缩处理
      * @return
@@ -364,116 +349,5 @@ object QRCodeUtils {
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         return RGBLuminanceSource(width, height, pixels)
     }
-
-    /**
-     * 生成条形码
-     * @param content
-     * @param format
-     * @param desiredWidth
-     * @param desiredHeight
-     * @param hints
-     * @param isShowText
-     * @param textSize
-     * @param codeColor
-     * @return
-     */
-    fun createBarCode(
-        content: String?,
-        desiredWidth: Int,
-        desiredHeight: Int,
-        format: BarcodeFormat = BarcodeFormat.CODE_128,
-        hints: Map<EncodeHintType?, *>? = null,
-        isShowText: Boolean = true,
-        textSize: Int = 40,
-        @ColorInt codeColor: Int = Color.BLACK
-    ): Bitmap? {
-        if (TextUtils.isEmpty(content)) {
-            return null
-        }
-        val writer = MultiFormatWriter()
-        try {
-            val result = writer.encode(
-                content, format, desiredWidth,
-                desiredHeight, hints
-            )
-            val width = result.width
-            val height = result.height
-            val pixels = IntArray(width * height)
-            // All are 0, or black, by default
-            for (y in 0 until height) {
-                val offset = y * width
-                for (x in 0 until width) {
-                    pixels[offset + x] = if (result[x, y]) codeColor else Color.WHITE
-                }
-            }
-            val bitmap = Bitmap.createBitmap(
-                width, height,
-                Bitmap.Config.ARGB_8888
-            )
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-            return if (isShowText) {
-                addCode(bitmap, content, textSize, codeColor, textSize / 2)
-            } else bitmap
-        } catch (e: WriterException) {
-            e.printOnDebug()
-        }
-        return null
-    }
-
-    /**
-     * 条形码下面添加文本信息
-     * @param src
-     * @param code
-     * @param textSize
-     * @param textColor
-     * @return
-     */
-    private fun addCode(
-        src: Bitmap?,
-        code: String?,
-        textSize: Int,
-        @ColorInt textColor: Int,
-        offset: Int
-    ): Bitmap? {
-        if (src == null) {
-            return null
-        }
-        if (TextUtils.isEmpty(code)) {
-            return src
-        }
-
-        //获取图片的宽高
-        val srcWidth = src.width
-        val srcHeight = src.height
-        if (srcWidth <= 0 || srcHeight <= 0) {
-            return null
-        }
-        var bitmap: Bitmap? = Bitmap.createBitmap(
-            srcWidth,
-            srcHeight + textSize + offset * 2,
-            Bitmap.Config.ARGB_8888
-        )
-        try {
-            val canvas = Canvas(bitmap!!)
-            canvas.drawBitmap(src, 0f, 0f, null)
-            val paint = TextPaint()
-            paint.textSize = textSize.toFloat()
-            paint.color = textColor
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(
-                code!!,
-                (srcWidth / 2).toFloat(),
-                (srcHeight + textSize / 2 + offset).toFloat(),
-                paint
-            )
-            canvas.save()
-            canvas.restore()
-        } catch (e: Exception) {
-            bitmap = null
-            e.printOnDebug()
-        }
-        return bitmap
-    }
-
 
 }

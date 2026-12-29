@@ -104,29 +104,17 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE name = :name and origin = :origin")
     fun getBookByOrigin(name: String, origin: String): Book?
 
-    @get:Query("select count(bookUrl) from books where ((SELECT coalesce(sum(groupId), 0) FROM book_groups where groupId > 0) & `group`) = 0")
-    val noGroupSize: Int
-
-    @get:Query("SELECT * FROM books where type & ${BookType.local} = 0")
-    val webBooks: List<Book>
-
     @get:Query("SELECT * FROM books where type & ${BookType.local} = 0 and canUpdate = 1")
     val hasUpdateBooks: List<Book>
 
     @get:Query("SELECT * FROM books")
     val all: List<Book>
 
-    @Query("SELECT * FROM books where type & :type > 0 and type & ${BookType.local} = 0")
-    fun getByTypeOnLine(type: Int): List<Book>
-
     @get:Query("SELECT * FROM books where type & ${BookType.text} > 0 ORDER BY durChapterTime DESC limit 1")
     val lastReadBook: Book?
 
     @get:Query("SELECT bookUrl FROM books")
     val allBookUrls: List<String>
-
-    @get:Query("SELECT COUNT(*) FROM books")
-    val allBookCount: Int
 
     @get:Query("select min(`order`) from books")
     val minOrder: Int

@@ -183,12 +183,6 @@ interface BookSourceDao {
     )
     fun getEnabledPartByGroup(group: String): List<BookSourcePart>
 
-    @Query(
-        """select * from book_sources 
-        where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc"""
-    )
-    fun getEnabledByType(type: Int): List<BookSource>
-
     @Query("select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl")
     fun getBookSourceAddBook(baseUrl: String): BookSource?
 

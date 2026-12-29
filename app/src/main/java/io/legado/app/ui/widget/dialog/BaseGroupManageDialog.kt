@@ -1,0 +1,151 @@
+package io.legado.app.ui.widget.dialog
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Bundle
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import androidx.appcompat.widget.Toolbar
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import io.legado.app.R
+import io.legado.app.base.BaseDialogFragment
+import io.legado.app.base.adapter.ItemViewHolder
+import io.legado.app.base.adapter.RecyclerAdapter
+import io.legado.app.databinding.DialogEditTextBinding
+import io.legado.app.databinding.DialogRecyclerViewBinding
+import io.legado.app.databinding.ItemGroupManageBinding
+import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.ui.widget.recycler.VerticalDivider
+import io.legado.app.utils.applyDialogRoundedBackground
+import io.legado.app.utils.applyTint
+import io.legado.app.utils.requestInputMethod
+import io.legado.app.utils.setLayout
+import io.legado.app.utils.viewbindingdelegate.viewBinding
+import io.legado.app.utils.visible
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+
+/**
+ * 书源、订阅源、替换规则通用的分组管理弹窗基类。
+ */
+abstract class BaseGroupManageDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
+    Toolbar.OnMenuItemClickListener {
+
+    protected val binding by viewBinding(DialogRecyclerViewBinding::bind)
+    private val adapter by lazy { GroupAdapter(requireContext()) }
+
+    protected open val applyRoundedBackground: Boolean = true
+    protected open val showOkButton: Boolean = false
+
+    protected abstract fun groupFlow(): Flow<List<String>>
+    protected abstract fun onAddGroup(group: String)
+    protected abstract fun onUpGroup(oldGroup: String, newGroup: String?)
+    protected abstract fun onDelGroup(group: String)
+
+    override fun onStart() {
+        super.onStart()
+        if (applyRoundedBackground) {
+            dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
+        }
+        setLayout(0.9f, 0.9f)
+    }
+
+    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        if (applyRoundedBackground) {
+            view.applyDialogRoundedBackground()
+        }
+        binding.run {
+            toolBar.setBackgroundColor(backgroundColor)
+            toolBar.title = getString(R.string.group_manage)
+            toolBar.inflateMenu(R.menu.group_manage)
+            toolBar.menu.applyTint(requireContext())
+            toolBar.setOnMenuItemClickListener(this@BaseGroupManageDialog)
+            recyclerView.layoutManager = LinearLayoutManager(requireContext())
+            recyclerView.addItemDecoration(VerticalDivider(requireContext()))
+            recyclerView.adapter = adapter
+            if (showOkButton) {
+                tvOk.setTextColor(requireContext().accentColor)
+                tvOk.visible()
+                tvOk.setOnClickListener {
+                    dismissAllowingStateLoss()
+                }
+            }
+        }
+        lifecycleScope.launch {
+            groupFlow().collect {
+                adapter.setItems(it)
+            }
+        }
+    }
+
+    override fun onMenuItemClick(item: MenuItem?): Boolean {
+        when (item?.itemId) {
+            R.id.menu_add -> addGroup()
+        }
+        return true
+    }
+
+    @SuppressLint("InflateParams")
+    private fun addGroup() {
+        alert(title = getString(R.string.add_group)) {
+            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
+                editView.setHint(R.string.group_name)
+            }
+            customView { alertBinding.root }
+            okButton {
+                alertBinding.editView.text?.toString()?.let {
+                    if (it.isNotBlank()) {
+                        onAddGroup(it)
+                    }
+                }
+            }
+            cancelButton()
+        }.requestInputMethod()
+    }
+
+    @SuppressLint("InflateParams")
+    private fun editGroup(group: String) {
+        alert(title = getString(R.string.group_edit)) {
+            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
+                editView.setHint(R.string.group_name)
+                editView.setText(group)
+            }
+            customView { alertBinding.root }
+            okButton {
+                onUpGroup(group, alertBinding.editView.text?.toString())
+            }
+            cancelButton()
+        }.requestInputMethod()
+    }
+
+    private inner class GroupAdapter(context: Context) :
+        RecyclerAdapter<String, ItemGroupManageBinding>(context) {
+
+        override fun getViewBinding(parent: ViewGroup): ItemGroupManageBinding {
+            return ItemGroupManageBinding.inflate(inflater, parent, false)
+        }
+
+        override fun convert(
+            holder: ItemViewHolder,
+            binding: ItemGroupManageBinding,
+            item: String,
+            payloads: MutableList<Any>
+        ) {
+            binding.root.setBackgroundColor(context.backgroundColor)
+            binding.tvGroup.text = item
+        }
+
+        override fun registerListener(holder: ItemViewHolder, binding: ItemGroupManageBinding) {
+            binding.tvEdit.setOnClickListener {
+                getItem(holder.layoutPosition)?.let(::editGroup)
+            }
+            binding.tvDel.setOnClickListener {
+                getItem(holder.layoutPosition)?.let(::onDelGroup)
+            }
+        }
+    }
+}

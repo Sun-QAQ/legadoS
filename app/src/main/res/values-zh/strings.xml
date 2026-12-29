@@ -1243,7 +1243,4 @@
     <string name="eye_page_midpoint_failed">中间视线校验未通过，可能被识别为顶部或底部，请保持姿势稳定并只注视圆点，重新校准</string>
     <string name="eye_page_gaze_too_close">上下视线区分不明显，请注视圆点并保持头部稳定</string>
     <string name="eye_page_calibration_detail">视线校准未完成：%1$s</string>
-    <string name="jf_convert_o">关闭</string>
-    <string name="jf_convert_f">简转繁</string>
-    <string name="jf_convert_j">繁转简</string>
 </resources>

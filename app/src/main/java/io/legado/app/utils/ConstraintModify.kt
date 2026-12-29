@@ -22,36 +22,6 @@ class ConstraintModify(private val constraintLayout: ConstraintLayout) {
         ConstraintBegin(constraintLayout, applyConstraintSet)
     }
     private val applyConstraintSet = ConstraintSet()
-    private val resetConstraintSet = ConstraintSet()
-
-    init {
-        resetConstraintSet.clone(constraintLayout)
-    }
-
-    /**
-     * 带动画的修改
-     * @return
-     */
-    fun beginWithAnim(): ConstraintBegin {
-        TransitionManager.beginDelayedTransition(constraintLayout)
-        return begin
-    }
-
-    /**
-     * 重置
-     */
-    fun reSet() {
-        resetConstraintSet.applyTo(constraintLayout)
-    }
-
-    /**
-     * 带动画的重置
-     */
-    fun reSetWidthAnim() {
-        TransitionManager.beginDelayedTransition(constraintLayout)
-        resetConstraintSet.applyTo(constraintLayout)
-    }
-
 
     @Suppress("unused", "MemberVisibilityCanBePrivate")
     class ConstraintBegin(

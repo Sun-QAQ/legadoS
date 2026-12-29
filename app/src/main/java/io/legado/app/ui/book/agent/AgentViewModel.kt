@@ -3607,22 +3607,6 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun parseBookSource(json: String): BookSource {
-        val source = if (json.trimStart().startsWith("[")) {
-            GSON.fromJsonArray<BookSource>(json).getOrNull()?.firstOrNull()
-        } else {
-            GSON.fromJsonObject<BookSource>(json).getOrNull()
-        }
-            ?: throw NoStackTraceException("书源JSON格式错误")
-        if (source.bookSourceUrl.isBlank()) {
-            throw NoStackTraceException("bookSourceUrl为空")
-        }
-        if (source.bookSourceName.isBlank()) {
-            throw NoStackTraceException("bookSourceName为空")
-        }
-        return source
-    }
-
     private suspend fun validateBookSource(source: BookSource, explicitKeyword: String? = null) {
         val books = if (!source.searchUrl.isNullOrBlank()) {
             val keyword = BookSourceAgent.resolveValidationKeyword(explicitKeyword, source, lastDebugSearchKey)

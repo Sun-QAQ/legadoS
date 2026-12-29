@@ -18,11 +18,6 @@
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
-    <!-- Welcome主题 -->
-    <style name="AppTheme.Welcome" parent="Base.AppTheme">
-        <item name="android:windowNoTitle">true</item>
-    </style>
-
     <!-- Base application theme. -->
     <style name="Base.AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="viewInflaterClass">io.legado.app.lib.theme.ThemeViewInflater</item>
@@ -72,14 +67,6 @@
 
     //**********System Style******************//
 
-    <style name="Style.NavigationView" parent="android:Widget">
-        <item name="android:listPreferredItemHeightSmall">44dp</item>
-    </style>
-
-    <style name="Style.Toolbar.NoPadding" parent="Base.Widget.AppCompat.Toolbar">
-        <item name="contentInsetStartWithNavigation">0dp</item>
-    </style>
-
     <style name="Style.MenuItemText" parent="@android:style/TextAppearance.Widget.IconMenu.Item">
         <item name="android:textColor">@color/primaryText</item>
         <item name="android:textSize">16sp</item>
@@ -115,13 +102,6 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">@dimen/shadow_height</item>
         <item name="android:background">@drawable/bg_shadow_bottom</item>
-    </style>
-
-
-    <style name="Style.Line" parent="android:Widget">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">0.5dp</item>
-        <item name="android:background">@color/divider</item>
     </style>
 
     <style name="Style.Text.Primary.Normal" parent="android:Widget">
@@ -196,12 +176,6 @@
         <item name="paddingBottomSystemWindowInsets">false</item>
         <item name="paddingLeftSystemWindowInsets">false</item>
         <item name="paddingRightSystemWindowInsets">false</item>
-    </style>
-
-    <!-- 底部面板进出动画（用于 windowAnimations） -->
-    <style name="Animation.Legado.BottomSheet" parent="">
-        <item name="android:windowEnterAnimation">@anim/anim_sheet_bottom_in</item>
-        <item name="android:windowExitAnimation">@anim/anim_sheet_bottom_out</item>
     </style>
 
 </resources>
