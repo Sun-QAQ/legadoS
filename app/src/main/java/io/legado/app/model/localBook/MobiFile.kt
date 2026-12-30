@@ -96,62 +96,42 @@ class MobiFile(var book: Book) {
     }
 
     private fun getChapterListKF6(kF6Book: KF6Book): ArrayList<BookChapter> {
-        val chapterList = arrayListOf<BookChapter>()
-        val toc = kF6Book.toc
-
-        if (kF6Book.sectionIdMap[0] == null) {
-            val section = kF6Book.sections.firstOrNull()
-            if (section != null) {
-                val chapter = BookChapter()
-                val content = kF6Book.getSectionText(section)
-                val soup = Jsoup.parse(content)
-                val title = soup.getElementsByTag("title").first()?.text() ?: "卷首"
-                chapter.bookUrl = book.bookUrl
-                chapter.title = title
-                chapter.url = "0:" + section.href
-                chapterList.add(chapter)
+        val preface = if (kF6Book.sectionIdMap[0] == null) {
+            kF6Book.sections.firstOrNull()?.let { section ->
+                section.href to kF6Book.getSectionText(section)
             }
+        } else {
+            null
         }
-
-        fun append(ref: TOC) {
-            val chapter = BookChapter()
-            chapter.bookUrl = book.bookUrl
-            chapter.title = ref.label
-            chapter.url = "${chapterList.size}:${ref.href}"
-            chapter.isVolume = ref.subitems != null
-            val lastChapter = chapterList.lastOrNull()
-            if (lastChapter != null &&
-                lastChapter.isVolume &&
-                lastChapter.url.substringAfter(":") == chapter.url.substringAfter(":")
-            ) {
-                lastChapter.url = "skip:" + lastChapter.url
-            }
-            lastChapter?.putVariable("nextUrl", chapter.url)
-            chapterList.add(chapter)
-            ref.subitems?.forEach(::append)
-        }
-
-        toc?.forEach(::append)
-
-        return chapterList
+        return buildChapterList(kF6Book.toc, preface)
     }
 
     private fun getChapterListKF8(kf8Book: KF8Book): ArrayList<BookChapter> {
-        val chapterList = arrayListOf<BookChapter>()
-        val toc = kf8Book.toc
-
-        if (kf8Book.sectionIdMap[0] == null) {
-            val section = kf8Book.sections.firstOrNull { it.href.isNotEmpty() }
-            if (section != null) {
-                val chapter = BookChapter()
-                val content = kf8Book.getSectionText(section)
-                val soup = Jsoup.parse(content)
-                val title = soup.getElementsByTag("title").first()?.text() ?: "卷首"
-                chapter.bookUrl = book.bookUrl
-                chapter.title = title
-                chapter.url = "0:" + section.href
-                chapterList.add(chapter)
+        val preface = if (kf8Book.sectionIdMap[0] == null) {
+            kf8Book.sections.firstOrNull { it.href.isNotEmpty() }?.let { section ->
+                section.href to kf8Book.getSectionText(section)
             }
+        } else {
+            null
+        }
+        return buildChapterList(kf8Book.toc, preface)
+    }
+
+    private fun buildChapterList(
+        toc: List<TOC>?,
+        preface: Pair<String, String>?
+    ): ArrayList<BookChapter> {
+        val chapterList = arrayListOf<BookChapter>()
+
+        if (preface != null) {
+            val (href, content) = preface
+            val chapter = BookChapter()
+            val soup = Jsoup.parse(content)
+            val title = soup.getElementsByTag("title").first()?.text() ?: "卷首"
+            chapter.bookUrl = book.bookUrl
+            chapter.title = title
+            chapter.url = "0:$href"
+            chapterList.add(chapter)
         }
 
         fun append(ref: TOC) {

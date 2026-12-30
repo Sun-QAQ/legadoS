@@ -28,6 +28,7 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.association.ImportHttpTtsDialog
+import io.legado.app.ui.association.showImportUrlDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.utils.ACache
@@ -200,30 +201,8 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     }
 
     private fun importAlert() {
-        val aCache = ACache.get(cacheDir = false)
-        val cacheUrls: MutableList<String> = aCache
-            .getAsString(ttsUrlKey)
-            ?.splitNotBlank(",")
-            ?.toMutableList() ?: mutableListOf()
-        alert(R.string.import_on_line) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "url"
-                editView.setFilterValues(cacheUrls)
-                editView.delCallBack = {
-                    cacheUrls.remove(it)
-                    aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
-                }
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let { url ->
-                    if (url.isAbsUrl() && !cacheUrls.contains(url)) {
-                        cacheUrls.add(0, url)
-                        aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
-                    }
-                    showDialogFragment(ImportHttpTtsDialog(url))
-                }
-            }
+        showImportUrlDialog(ttsUrlKey, showCancel = false) { url ->
+            showDialogFragment(ImportHttpTtsDialog(url))
         }
     }
 

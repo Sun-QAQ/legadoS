@@ -11,7 +11,7 @@ import io.legado.app.utils.applyTint
  */
 class ThemeSwitch(context: Context, attrs: AttributeSet) : SwitchCompat(context, attrs) {
 
-    private var isUserAction = false
+    private val checkedHelper = UserCheckedChangeHelper()
 
     init {
         if (!isInEditMode) {
@@ -21,28 +21,15 @@ class ThemeSwitch(context: Context, attrs: AttributeSet) : SwitchCompat(context,
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        //ViewHolder 复用或宿主未重建时,重新附着会再次读取当前主题强调色
+        // ViewHolder 复用或宿主未重建时,重新附着会再次读取当前主题强调色
         if (!isInEditMode) {
             applyTint(context.accentColor)
         }
     }
 
-    override fun performClick(): Boolean {
-        isUserAction = true
-        val result = super.performClick()
-        isUserAction = false
-        return result
-    }
+    override fun performClick(): Boolean = checkedHelper.performUserClick { super.performClick() }
 
     fun setOnUserCheckedChangeListener(listener: ((Boolean) -> Unit)?) {
-        if (listener == null) {
-            return super.setOnCheckedChangeListener(null)
-        }
-        super.setOnCheckedChangeListener { _, isChecked ->
-            if (isUserAction) {
-                listener.invoke(isChecked)
-            }
-        }
+        checkedHelper.setOnUserCheckedChangeListener(this, listener)
     }
-
 }
