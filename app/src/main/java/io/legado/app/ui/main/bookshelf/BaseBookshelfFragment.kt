@@ -235,7 +235,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                         } else {
                             activityViewModel.booksListRecycledViewPool.clear()
                         }
-                        activityViewModel.booksShelfRecycledViewPool.clear()
                         recreate = true
                     }
                     if (recreate) {

@@ -11,7 +11,6 @@
 	<string-array name="group_style">
 		<item>Pestaña</item>
 		<item>Carpeta</item>
-		<item>Estantería</item>
 	</string-array>
 
 	<string-array name="indent">

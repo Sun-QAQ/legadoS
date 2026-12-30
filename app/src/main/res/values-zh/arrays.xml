@@ -11,7 +11,6 @@
     <string-array name="group_style">
         <item>标签</item>
         <item>文件夹</item>
-        <item>书架</item>
     </string-array>
 
     <string-array name="theme_mode">
