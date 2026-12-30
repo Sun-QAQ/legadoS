@@ -16,6 +16,7 @@
 	<string-array name="group_style">
 		<item>Tab</item>
 		<item>Folder</item>
+		<item>Bookshelf</item>
 	</string-array>
 
 	<string-array name="book_sort">

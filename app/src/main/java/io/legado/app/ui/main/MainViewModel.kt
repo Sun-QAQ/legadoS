@@ -60,6 +60,9 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
     val booksGridRecycledViewPool = RecycledViewPool().apply {
         setMaxRecycledViews(0, 100)
     }
+    val booksShelfRecycledViewPool = RecycledViewPool().apply {
+        setMaxRecycledViews(0, 100)
+    }
 
     init {
         deleteNotShelfBook()
