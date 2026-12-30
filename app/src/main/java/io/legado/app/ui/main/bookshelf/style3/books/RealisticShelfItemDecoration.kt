@@ -29,8 +29,8 @@ class RealisticShelfItemDecoration(
     private val dropShadowHeightPx = 10f.dpToPx()
     private val lineStrokePx = 1f.dpToPx()
     private val grainStrokePx = 0.8f.dpToPx()
-    private val emptyShelfTopOffsetPx = 16f.dpToPx()
-    private val emptyShelfNameAreaPx = 44f.dpToPx()
+    private val emptyShelfTopOffsetPx = 12f.dpToPx()
+    private val emptyShelfSpineHeightPx = 176f.dpToPx()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -139,9 +139,7 @@ class RealisticShelfItemDecoration(
         // 不足一屏或空书架时，向下补齐空层板，保持完整书柜观感
         if (estimatedRowHeight > 0f) {
             var nextSlotTop = if (lastSlotTop.isNaN()) {
-                val coverAreaHeight = (estimatedRowHeight - defaultSlotHeightPx - emptyShelfNameAreaPx)
-                    .coerceAtLeast(80f.dpToPx())
-                parent.paddingTop + emptyShelfTopOffsetPx + coverAreaHeight
+                parent.paddingTop + emptyShelfTopOffsetPx + emptyShelfSpineHeightPx
             } else {
                 lastSlotTop + estimatedRowHeight
             }
@@ -286,7 +284,7 @@ class RealisticShelfItemDecoration(
             val slotTop = if (slotView != null && slotView.height > 0) {
                 child.top + offsetTopRelativeTo(slotView, child).toFloat()
             } else {
-                child.bottom - emptyShelfNameAreaPx - defaultSlotHeightPx
+                child.bottom - defaultSlotHeightPx
             }
             val slotBottom = if (slotView != null && slotView.height > 0) {
                 slotTop + slotView.height.toFloat()
@@ -313,11 +311,7 @@ class RealisticShelfItemDecoration(
     }
 
     private fun estimateRowHeight(parent: RecyclerView): Float {
-        val usableWidth = (parent.width - parent.paddingLeft - parent.paddingRight).coerceAtLeast(1)
-        val cellWidth = usableWidth.toFloat() / spanCount
-        val coverWidth = (cellWidth - 20f.dpToPx()).coerceAtLeast(40f.dpToPx())
-        val coverHeight = coverWidth * 7f / 5f
-        return emptyShelfTopOffsetPx + coverHeight + defaultSlotHeightPx + emptyShelfNameAreaPx
+        return emptyShelfTopOffsetPx + emptyShelfSpineHeightPx + defaultSlotHeightPx
     }
 
     private data class RowAnchor(

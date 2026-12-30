@@ -1,23 +1,23 @@
 package io.legado.app.ui.main.bookshelf.style3.books
 
 /**
- * 仿真书架布局辅助计算。
+ * 仿真书架（书脊朝外）布局辅助计算。
  */
 object Bookshelf3LayoutHelper {
 
-    const val DEFAULT_SPAN_COUNT = 3
-    const val MIN_SPAN_COUNT = 3
-    const val MAX_SPAN_COUNT = 6
+    const val DEFAULT_SPAN_COUNT = 7
+    const val MIN_SPAN_COUNT = 6
+    const val MAX_SPAN_COUNT = 9
 
     /**
-     * 将 AppConfig.bookshelfLayout 映射为仿真书架的每行列数。
-     * 0(列表) -> 默认 3 列；1..4(网格3..6列) -> 3..6 列。
+     * 将 AppConfig.bookshelfLayout 映射为仿真书架的每层书脊数量。
+     * 0(列表) -> 默认 7 本；1..4(网格3..6列) -> 6..9 本。
      */
     fun resolveSpanCount(bookshelfLayout: Int): Int {
         if (bookshelfLayout <= 0) {
             return DEFAULT_SPAN_COUNT
         }
-        return (bookshelfLayout + 2).coerceIn(MIN_SPAN_COUNT, MAX_SPAN_COUNT)
+        return (bookshelfLayout + 5).coerceIn(MIN_SPAN_COUNT, MAX_SPAN_COUNT)
     }
 
     /**

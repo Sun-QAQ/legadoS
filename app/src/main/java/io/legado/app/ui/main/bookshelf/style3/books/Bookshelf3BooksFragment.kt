@@ -67,7 +67,7 @@ class Bookshelf3BooksFragment() : BaseFragment(R.layout.fragment_books),
         get() = ShelfThemePalette.resolve(AppConfig.isNightTheme, AppConfig.isEInkMode)
 
     private val booksAdapter: Bookshelf3Adapter by lazy {
-        Bookshelf3Adapter(requireContext(), this, palette)
+        Bookshelf3Adapter(requireContext(), this)
     }
     private var shelfDecoration: RealisticShelfItemDecoration? = null
     private var booksFlowJob: Job? = null
@@ -245,7 +245,6 @@ class Bookshelf3BooksFragment() : BaseFragment(R.layout.fragment_books),
         }
         observeEvent<String>(EventBus.BOOKSHELF_REFRESH) {
             val currentPalette = palette
-            booksAdapter.updatePalette(currentPalette)
             shelfDecoration?.updatePalette(currentPalette)
             binding.tvEmptyMsg.setTextColor(currentPalette.emptyTextColor)
             binding.rvBookshelf.invalidateItemDecorations()
