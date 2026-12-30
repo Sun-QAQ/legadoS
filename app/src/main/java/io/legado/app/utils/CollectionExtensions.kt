@@ -51,10 +51,3 @@ inline fun <T, K : Comparable<K>> List<T>.fastBinarySearchBy(
     crossinline selector: (T) -> K?
 ): Int = fastBinarySearch(fromIndex, toIndex) { compareValues(selector(it), key) }
 
-fun <T> MutableList<T>.removeLastElement(): T {
-    return if (isEmpty()) {
-        throw NoSuchElementException("List is empty.")
-    } else {
-        removeAt(lastIndex)
-    }
-}

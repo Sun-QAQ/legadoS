@@ -6,19 +6,13 @@ import androidx.annotation.FloatRange
 import androidx.core.graphics.ColorUtils
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 @Suppress("unused", "MemberVisibilityCanBePrivate")
 object ColorUtils {
 
     fun isColorLight(@ColorInt color: Int): Boolean {
         return ColorUtils.calculateLuminance(color) >= 0.5
-    }
-
-    fun intToString(intColor: Int): String {
-        return String.format("#%06X", 0xFFFFFF and intColor)
     }
 
     fun stripAlpha(@ColorInt color: Int): Int {
@@ -43,14 +37,6 @@ object ColorUtils {
     @ColorInt
     fun lightenColor(@ColorInt color: Int): Int {
         return shiftColor(color, 1.1f)
-    }
-
-    @ColorInt
-    fun invertColor(@ColorInt color: Int): Int {
-        val r = 255 - Color.red(color)
-        val g = 255 - Color.green(color)
-        val b = 255 - Color.blue(color)
-        return Color.argb(Color.alpha(color), r, g, b)
     }
 
     @ColorInt
@@ -98,22 +84,5 @@ object ColorUtils {
     fun byteArrToInt(colorByteArr: ByteArray): Int {
         return ((colorByteArr[0].toInt() shl 24) + (colorByteArr[1].toInt() and 0xFF shl 16)
                 + (colorByteArr[2].toInt() and 0xFF shl 8) + (colorByteArr[3].toInt() and 0xFF))
-    }
-
-    /**
-     * Computes the difference between two RGB colors by converting them to the L*a*b scale and
-     * comparing them using the CIE76 algorithm { http://en.wikipedia.org/wiki/Color_difference#CIE76}
-     */
-    fun getColorDifference(a: Int, b: Int): Double {
-        val lab1 = DoubleArray(3)
-        val lab2 = DoubleArray(3)
-        ColorUtils.colorToLAB(a, lab1)
-        ColorUtils.colorToLAB(b, lab2)
-        return sqrt(
-            (lab2[0] - lab1[0])
-                .pow(2.0) + (lab2[1] - lab1[1])
-                .pow(2.0) + (lab2[2] - lab1[2])
-                .pow(2.0)
-        )
     }
 }

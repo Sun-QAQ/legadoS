@@ -224,21 +224,6 @@ object QRCodeUtils {
     }
 
     /**
-     * 解析二维码图片
-     * @param bitmapPath 需要解析的图片路径
-     * @param reqWidth 请求目标宽度，如果实际图片宽度大于此值，会自动进行压缩处理，当 reqWidth 和 reqHeight都小于或等于0时，则不进行压缩处理
-     * @param reqHeight 请求目标高度，如果实际图片高度大于此值，会自动进行压缩处理，当 reqWidth 和 reqHeight都小于或等于0时，则不进行压缩处理
-     * @return
-     */
-    fun parseQRCodeResult(
-        bitmapPath: String?,
-        reqWidth: Int = DEFAULT_REQ_WIDTH,
-        reqHeight: Int = DEFAULT_REQ_HEIGHT
-    ): Result? {
-        return parseCodeResult(bitmapPath, reqWidth, reqHeight, DecodeFormatManager.QR_CODE_HINTS)
-    }
-
-    /**
      * 解析一维码/二维码图片
      * @param bitmapPath 需要解析的图片路径
      * @return

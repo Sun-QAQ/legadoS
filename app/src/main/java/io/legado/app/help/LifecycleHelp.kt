@@ -35,28 +35,6 @@ object LifecycleHelp : Application.ActivityLifecycleCallbacks {
         return false
     }
 
-    /**
-     * 关闭指定 activity(class)
-     */
-    fun finishActivity(vararg activityClasses: Class<*>) {
-        val waitFinish = ArrayList<WeakReference<Activity>>()
-        for (temp in activities) {
-            for (activityClass in activityClasses) {
-                if (temp.get()?.javaClass == activityClass) {
-                    waitFinish.add(temp)
-                    break
-                }
-            }
-        }
-        waitFinish.forEach {
-            it.get()?.finish()
-        }
-    }
-
-    fun setOnAppFinishedListener(appFinishedListener: (() -> Unit)) {
-        this.appFinishedListener = appFinishedListener
-    }
-
     override fun onActivityPaused(activity: Activity) {
         LogUtils.d(TAG, "${activity::class.simpleName} onPause")
     }

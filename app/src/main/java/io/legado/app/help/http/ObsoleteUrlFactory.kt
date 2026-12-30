@@ -74,11 +74,6 @@ class ObsoleteUrlFactory(private var client: OkHttpClient) : URLStreamHandlerFac
         return client
     }
 
-    fun setClient(client: OkHttpClient): ObsoleteUrlFactory {
-        this.client = client
-        return this
-    }
-
     /**
      * Returns a copy of this stream handler factory that includes a shallow copy of the internal
      * [HTTP client][OkHttpClient].

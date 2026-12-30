@@ -428,16 +428,6 @@ class CircleImageView @JvmOverloads constructor(
             .pow(2.0) <= mBorderRadius.toDouble().pow(2.0)
     }
 
-    private inner class OutlineProvider : ViewOutlineProvider() {
-
-        override fun getOutline(view: View, outline: Outline) {
-            val bounds = Rect()
-            mBorderRect.roundOut(bounds)
-            outline.setRoundRect(bounds, bounds.width() / 2.0f)
-        }
-
-    }
-
     companion object {
         private val BITMAP_CONFIG = Bitmap.Config.ARGB_8888
         private const val COLOR_DRAWABLE_DIMENSION = 2

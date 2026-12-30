@@ -84,14 +84,4 @@ class CronetInterceptor(private val cookieJar: CookieJar) : Interceptor {
         return null
     }
 
-
-    /** Returns a 'Cookie' HTTP request header with all cookies, like `a=b; c=d`. */
-    private fun getCookie(url: HttpUrl): String = buildString {
-        val cookies = cookieJar.loadForRequest(url)
-        cookies.forEachIndexed { index, cookie ->
-            if (index > 0) append("; ")
-            append(cookie.name).append('=').append(cookie.value)
-        }
-    }
-
 }

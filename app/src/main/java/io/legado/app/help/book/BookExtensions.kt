@@ -185,10 +185,6 @@ fun Book.getArchiveUri(): Uri? {
     }
 }
 
-fun Book.cacheLocalUri(uri: Uri) {
-    localUriCache[bookUrl] = uri
-}
-
 fun Book.removeLocalUriCache() {
     localUriCache.remove(bookUrl)
 }
@@ -219,10 +215,6 @@ fun Book.removeType(@BookType.Type vararg types: Int) {
 
 fun Book.removeAllBookType() {
     removeType(BookType.allBookType)
-}
-
-fun Book.clearType() {
-    type = 0
 }
 
 fun Book.isType(@BookType.Type bookType: Int): Boolean = type and bookType > 0

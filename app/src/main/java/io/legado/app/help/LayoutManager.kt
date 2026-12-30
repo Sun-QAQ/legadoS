@@ -56,13 +56,4 @@ object LayoutManager {
         }
     }
 
-
-    fun staggeredGrid(spanCount: Int, @RecyclerView.Orientation orientation: Int): LayoutManagerFactory {
-        return object : LayoutManagerFactory {
-            override fun create(recyclerView: RecyclerView): RecyclerView.LayoutManager {
-                return StaggeredGridLayoutManager(spanCount, orientation)
-            }
-        }
-    }
-
 }

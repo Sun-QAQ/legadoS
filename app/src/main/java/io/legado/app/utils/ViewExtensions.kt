@@ -330,10 +330,6 @@ fun View.screenshot(canvasRecorder: CanvasRecorder) {
     }
 }
 
-fun View.setPaddingBottom(bottom: Int) {
-    setPadding(paddingLeft, paddingTop, paddingRight, bottom)
-}
-
 fun SeekBar.progressAdd(int: Int) {
     progress += int
 }
@@ -387,19 +383,6 @@ fun PopupMenu.show(x: Int, y: Int) {
     }
 }
 
-fun View.shouldHideSoftInput(event: MotionEvent): Boolean {
-    if (this is EditText) {
-        val l = intArrayOf(0, 0)
-        getLocationInWindow(l)
-        val left = l[0]
-        val top = l[1]
-        val bottom = top + getHeight()
-        val right = left + getWidth()
-        return !(event.x > left && event.x < right && event.y > top && event.y < bottom)
-    }
-    return false
-}
-
 fun View.applyStatusBarPadding(withInitialPadding: Boolean = false) {
     val initialPadding = if (withInitialPadding) topPadding else 0
     setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
@@ -434,10 +417,6 @@ fun View.setBackgroundKeepPadding(@DrawableRes backgroundResId: Int) {
     val paddingBottom = paddingBottom
     setBackgroundResource(backgroundResId)
     setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
-}
-
-fun View.canScroll(direction: Int): Boolean {
-    return canScrollVertically(direction) || canScrollHorizontally(direction)
 }
 
 private val requestLayoutBroken = Build.VERSION.SDK_INT <= Build.VERSION_CODES.M

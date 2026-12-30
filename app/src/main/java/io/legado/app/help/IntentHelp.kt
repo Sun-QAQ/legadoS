@@ -36,15 +36,4 @@ object IntentHelp {
         }
     }
 
-    fun toInstallUnknown(context: Context) {
-        kotlin.runCatching {
-            val intent = Intent()
-            intent.action = "android.settings.MANAGE_UNKNOWN_APP_SOURCES"
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            context.startActivity(intent)
-        }.onFailure {
-            context.toastOnUi("无法打开设置")
-        }
-    }
-
 }
