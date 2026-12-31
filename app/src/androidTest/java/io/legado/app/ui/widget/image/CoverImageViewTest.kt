@@ -56,7 +56,7 @@ class CoverImageViewTest {
             var authorPixels = 0
             for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
                 if (bitmap.getPixel(x, y) == text) {
-                    if (x < bitmap.width / 2) namePixels++ else authorPixels++
+                    if (y < bitmap.height / 2) namePixels++ else authorPixels++
                 }
             }
             assertTrue("书名必须与封面底色有对比", namePixels > 0)

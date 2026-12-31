@@ -23,7 +23,11 @@
     <color name="transparent">#00000000</color>
 
     <!-- 默认封面背景基础色（亮色，运行时使用主题强调色着色） -->
-    <color name="default_cover_bg">#EDEDED</color>
+    <color name="default_cover_bg">#EFEFF1</color>
+    <color name="default_cover_border">#DCDCE0</color>
+    <color name="default_cover_accent_line">#9E9EA4</color>
+    <color name="default_cover_title">#1D1D1F</color>
+    <color name="default_cover_author">#6E6E73</color>
 
     <color name="transparent10">#10000000</color>
     <color name="transparent30">#30000000</color>

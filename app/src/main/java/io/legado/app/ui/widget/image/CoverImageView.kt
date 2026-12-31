@@ -1,17 +1,19 @@
 package io.legado.app.ui.widget.image
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
+import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -20,15 +22,13 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
+import io.legado.app.R
 import io.legado.app.constant.AppPattern
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.BookCover
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.textHeight
-import io.legado.app.utils.toStringArray
 
 /**
  * 封面
@@ -40,6 +40,7 @@ class CoverImageView @JvmOverloads constructor(
     private val filletRadius: Float = 10f.dpToPx()
 ) : AppCompatImageView(context, attrs) {
     private var filletPath = Path()
+    private val borderRect = RectF()
     private var viewWidth: Float = 0f
     private var viewHeight: Float = 0f
     private var defaultCover = true
@@ -50,27 +51,34 @@ class CoverImageView @JvmOverloads constructor(
     val isDefaultCover: Boolean
         get() = defaultCover
 
-    init {
-        imageTintList = ColorStateList.valueOf(context.accentColor)
-    }
-
     var bitmapPath: String? = null
         private set
     private var name: String? = null
     private var author: String? = null
     private val namePaint by lazy {
-        val textPaint = TextPaint()
-        textPaint.typeface = Typeface.DEFAULT_BOLD
-        textPaint.isAntiAlias = true
-        textPaint.textAlign = Paint.Align.CENTER
-        textPaint
+        TextPaint().apply {
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+            textAlign = Paint.Align.LEFT
+        }
     }
     private val authorPaint by lazy {
-        val textPaint = TextPaint()
-        textPaint.typeface = Typeface.DEFAULT
-        textPaint.isAntiAlias = true
-        textPaint.textAlign = Paint.Align.CENTER
-        textPaint
+        TextPaint().apply {
+            typeface = Typeface.DEFAULT
+            isAntiAlias = true
+            textAlign = Paint.Align.LEFT
+        }
+    }
+    private val accentLinePaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+    }
+    private val borderPaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+        }
     }
 
     override fun setLayoutParams(params: ViewGroup.LayoutParams?) {
@@ -126,47 +134,117 @@ class CoverImageView @JvmOverloads constructor(
     }
 
     private fun drawNameAuthor(canvas: Canvas) {
-        if (!BookCover.drawBookName) return
-        val tintColor = imageTintList?.getColorForState(drawableState, context.accentColor)
-            ?: context.accentColor
-        val coverColor = ColorUtils.setAlphaComponent(tintColor, 255)
-        val blackContrast = ColorUtils.calculateContrast(Color.BLACK, coverColor)
-        val whiteContrast = ColorUtils.calculateContrast(Color.WHITE, coverColor)
-        val textColor = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
-        var startX = width * 0.2f
-        var startY = viewHeight * 0.2f
-        name?.toStringArray()?.let { name ->
-            namePaint.textSize = viewWidth / 6
-            namePaint.strokeWidth = namePaint.textSize / 5
-            name.forEachIndexed { index, char ->
-                namePaint.color = textColor
-                namePaint.style = Paint.Style.FILL
-                canvas.drawText(char, startX, startY, namePaint)
-                startY += namePaint.textHeight
-                if (startY > viewHeight * 0.8) {
-                    startX += namePaint.textSize
-                    namePaint.textSize = viewWidth / 10
-                    startY = (viewHeight - (name.size - index - 1) * namePaint.textHeight) / 2
-                }
+        if (viewWidth <= 0f || viewHeight <= 0f) return
+
+        val explicitTint = imageTintList?.getColorForState(drawableState, Color.TRANSPARENT)
+        val hasExplicitTint = imageTintList != null
+        val titleColor: Int
+        val authorColor: Int
+        val lineColor: Int
+        if (hasExplicitTint && explicitTint != null) {
+            val coverColor = ColorUtils.setAlphaComponent(explicitTint, 255)
+            val blackContrast = ColorUtils.calculateContrast(Color.BLACK, coverColor)
+            val whiteContrast = ColorUtils.calculateContrast(Color.WHITE, coverColor)
+            val contrastColor = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
+            titleColor = contrastColor
+            authorColor = contrastColor
+            lineColor = ColorUtils.setAlphaComponent(contrastColor, 128)
+        } else {
+            titleColor = ContextCompat.getColor(context, R.color.default_cover_title)
+            authorColor = ContextCompat.getColor(context, R.color.default_cover_author)
+            lineColor = ContextCompat.getColor(context, R.color.default_cover_accent_line)
+        }
+
+        // 内置默认封面绘制细圆角边框，强化卡片纸面质感
+        if (!hasExplicitTint && BookCover.isUsingBuiltInDefaultCover) {
+            val borderWidth = 1f.dpToPx()
+            val halfBorder = borderWidth / 2f
+            borderPaint.color = ContextCompat.getColor(context, R.color.default_cover_border)
+            borderPaint.strokeWidth = borderWidth
+            borderRect.set(halfBorder, halfBorder, viewWidth - halfBorder, viewHeight - halfBorder)
+            val radius = (filletRadius - halfBorder).coerceAtLeast(0f)
+            canvas.drawRoundRect(borderRect, radius, radius, borderPaint)
+        }
+
+        val paddingH = viewWidth * 0.11f
+        val contentWidth = (viewWidth - paddingH * 2f).coerceAtLeast(1f)
+
+        // 左上角极简短横线
+        val lineY = viewHeight * 0.105f
+        val lineWidth = viewWidth * 0.16f
+        accentLinePaint.color = lineColor
+        accentLinePaint.strokeWidth = maxOf(1.5f.dpToPx(), viewWidth * 0.022f)
+        canvas.drawLine(paddingH, lineY, paddingH + lineWidth, lineY, accentLinePaint)
+
+        // 左下角作者（横排、左对齐、单行省略）
+        val authorBaselineY = viewHeight * 0.895f
+        var authorTopY = viewHeight * 0.82f
+        if (BookCover.drawBookAuthor && !author.isNullOrBlank()) {
+            authorPaint.textSize = viewWidth * 0.095f
+            authorPaint.color = authorColor
+            authorPaint.style = Paint.Style.FILL
+            val authorFm = authorPaint.fontMetrics
+            authorTopY = authorBaselineY + authorFm.ascent
+            val displayAuthor = TextUtils.ellipsize(
+                author,
+                authorPaint,
+                contentWidth,
+                TextUtils.TruncateAt.END
+            ).toString()
+            canvas.drawText(displayAuthor, paddingH, authorBaselineY, authorPaint)
+        }
+
+        // 左上书名（横排、左对齐、粗体、最多3行并自动省略）
+        if (!BookCover.drawBookName || name.isNullOrBlank()) return
+        namePaint.textSize = viewWidth * 0.145f
+        namePaint.color = titleColor
+        namePaint.style = Paint.Style.FILL
+        val fm = namePaint.fontMetrics
+        val lineHeight = (fm.descent - fm.ascent) * 1.18f
+        val maxBottom = authorTopY - viewHeight * 0.05f
+        var currentBaseline = lineY + viewHeight * 0.075f - fm.ascent
+        val lines = wrapTitleLines(name.orEmpty(), namePaint, contentWidth, maxLines = 3)
+        for (line in lines) {
+            if (currentBaseline + fm.descent > maxBottom) break
+            canvas.drawText(line, paddingH, currentBaseline, namePaint)
+            currentBaseline += lineHeight
+        }
+    }
+
+    private fun wrapTitleLines(
+        text: String,
+        paint: TextPaint,
+        maxWidth: Float,
+        maxLines: Int
+    ): List<String> {
+        if (text.isEmpty() || maxLines <= 0) return emptyList()
+        val result = ArrayList<String>(maxLines)
+        var start = 0
+        val length = text.length
+        while (start < length && result.size < maxLines) {
+            val isLastLine = result.size == maxLines - 1
+            if (isLastLine) {
+                val remaining = text.substring(start).trimStart()
+                result.add(
+                    TextUtils.ellipsize(
+                        remaining,
+                        paint,
+                        maxWidth,
+                        TextUtils.TruncateAt.END
+                    ).toString()
+                )
+                break
+            }
+            val count = paint.breakText(text, start, length, true, maxWidth, null)
+            if (count <= 0) break
+            val end = (start + count).coerceAtMost(length)
+            result.add(text.substring(start, end).trimEnd())
+            start = end
+            while (start < length && text[start] == ' ') {
+                start++
             }
         }
-        if (!BookCover.drawBookAuthor) return
-        author?.toStringArray()?.let { author ->
-            authorPaint.textSize = viewWidth / 10
-            authorPaint.strokeWidth = authorPaint.textSize / 5
-            startX = width * 0.8f
-            startY = viewHeight * 0.95f - author.size * authorPaint.textHeight
-            startY = maxOf(startY, viewHeight * 0.3f)
-            author.forEach {
-                authorPaint.color = textColor
-                authorPaint.style = Paint.Style.FILL
-                canvas.drawText(it, startX, startY, authorPaint)
-                startY += authorPaint.textHeight
-                if (startY > viewHeight * 0.95) {
-                    return@let
-                }
-            }
-        }
+        return result
     }
 
     fun setHeight(height: Int) {
@@ -216,7 +294,7 @@ class CoverImageView @JvmOverloads constructor(
         this.name = name?.replace(AppPattern.bdRegex, "")?.trim()
         this.author = author?.replace(AppPattern.bdRegex, "")?.trim()
         defaultCover = true
-        imageTintList = ColorStateList.valueOf(context.accentColor)
+        imageTintList = null
         invalidate()
         //每次加载使用独立实例, 避免imageTintList(尤其onResourceReady置空)修改共享的defaultDrawable导致颜色串扰
         val defaultCoverDrawable = BookCover.defaultDrawable.constantState?.newDrawable()

@@ -45,6 +45,8 @@ object BookCover {
         private set
     var drawBookAuthor = true
         private set
+    var isUsingBuiltInDefaultCover = true
+        private set
     lateinit var defaultDrawable: Drawable
         private set
 
@@ -69,12 +71,20 @@ object BookCover {
         val key = if (isNightTheme) PreferKey.defaultCoverDark else PreferKey.defaultCover
         val path = appCtx.getPrefString(key)
         if (path.isNullOrBlank()) {
+            isUsingBuiltInDefaultCover = true
             defaultDrawable = appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
             return
         }
-        defaultDrawable = kotlin.runCatching {
+        val customDrawable = kotlin.runCatching {
             BitmapDrawable(appCtx.resources, BitmapUtils.decodeBitmap(path, 600, 900))
-        }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+        }.getOrNull()
+        if (customDrawable != null) {
+            isUsingBuiltInDefaultCover = false
+            defaultDrawable = customDrawable
+        } else {
+            isUsingBuiltInDefaultCover = true
+            defaultDrawable = appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+        }
     }
 
     /**

@@ -15,7 +15,11 @@
 
 
     <!-- 默认封面背景基础色（暗色，运行时使用主题强调色着色） -->
-    <color name="default_cover_bg">#757575</color>
+    <color name="default_cover_bg">#2B2C30</color>
+    <color name="default_cover_border">#3F4046</color>
+    <color name="default_cover_accent_line">#7A7A82</color>
+    <color name="default_cover_title">#ECECEF</color>
+    <color name="default_cover_author">#9A9AA2</color>
 
     <color name="transparent10">#10ffffff</color>
     <color name="transparent30">#30ffffff</color>
