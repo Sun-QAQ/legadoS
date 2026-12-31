@@ -41,6 +41,7 @@ import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.ThemeConfig.applyDayNight
@@ -82,6 +83,7 @@ class App : Application() {
         }
         oldConfig = Configuration(resources.configuration)
         applyDayNightInit(this)
+        InnerModeConfig.initDefaultMode(AppConfig.defaultStartInnerMode)
         registerActivityLifecycleCallbacks(LifecycleHelp)
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
         //必须在主线程同步配置,否则配置完成前发布的事件会被默认 autoClear 丢弃

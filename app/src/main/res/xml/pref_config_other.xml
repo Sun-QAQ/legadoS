@@ -57,6 +57,15 @@
             app:entries="@array/default_home_page"
             app:entryValues="@array/default_home_page_value" />
 
+        <io.legado.app.lib.prefs.NameListPreference
+            android:defaultValue="surface"
+            android:key="defaultStartMode"
+            android:title="@string/default_start_mode"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:entries="@array/default_start_mode"
+            app:entryValues="@array/default_start_mode_value" />
+
     </io.legado.app.lib.prefs.PreferenceCategory>
 
     <io.legado.app.lib.prefs.PreferenceCategory

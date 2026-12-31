@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * 表/里模式状态与可见性过滤配置。
- * 仅保存在内存中，进程重启后默认回到表模式（isInnerMode = false）。
+ * 仅保存在内存中，进程重启后按“启动默认模式”设置初始化（默认表模式）。
  */
 object InnerModeConfig {
 
@@ -29,6 +29,13 @@ object InnerModeConfig {
 
     val isInnerMode: Boolean
         get() = _isInnerMode.value
+
+    /**
+     * 启动时按用户设置的默认模式初始化当前状态。
+     */
+    fun initDefaultMode(startInnerMode: Boolean) {
+        _isInnerMode.value = startInnerMode
+    }
 
     /**
      * 切换表/里模式，返回切换后的状态（true 表示里模式，false 表示表模式）。

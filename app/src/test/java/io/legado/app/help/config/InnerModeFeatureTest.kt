@@ -38,6 +38,15 @@ class InnerModeFeatureTest {
     }
 
     @Test
+    fun `启动默认模式初始化可设置为里模式或表模式`() {
+        InnerModeConfig.initDefaultMode(true)
+        assertTrue(InnerModeConfig.isInnerMode)
+
+        InnerModeConfig.initDefaultMode(false)
+        assertFalse(InnerModeConfig.isInnerMode)
+    }
+
+    @Test
     fun `实体默认字段值为0且equal能区分innerMode变化`() {
         val bookSource = BookSource(bookSourceUrl = "https://a.test", bookSourceName = "A")
         val bookSourcePart = BookSourcePart(bookSourceUrl = "https://a.test", bookSourceName = "A")

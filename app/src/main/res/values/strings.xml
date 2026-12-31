@@ -1224,4 +1224,5 @@
     <string name="set_surface_mode">Set surface mode</string>
     <string name="switched_to_inner_mode">Switched to inner mode</string>
     <string name="switched_to_surface_mode">Switched to surface mode</string>
+    <string name="default_start_mode">Default startup mode</string>
 </resources>

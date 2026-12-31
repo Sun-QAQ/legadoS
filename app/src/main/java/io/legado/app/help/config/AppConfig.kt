@@ -505,6 +505,10 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val defaultHomePage get() = appCtx.getPrefString(PreferKey.defaultHomePage, "bookshelf")
 
+    val defaultStartMode get() = appCtx.getPrefString(PreferKey.defaultStartMode, "surface")
+
+    val defaultStartInnerMode get() = defaultStartMode == "inner"
+
 
     val streamReadAloudAudio get() = appCtx.getPrefBoolean(PreferKey.streamReadAloudAudio, false)
 

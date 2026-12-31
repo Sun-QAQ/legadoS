@@ -143,6 +143,16 @@
 	<item>my</item>
 	</string-array>
 
+	<string-array name="default_start_mode">
+		<item>@string/surface_mode</item>
+		<item>@string/inner_mode</item>
+	</string-array>
+
+	<string-array name="default_start_mode_value">
+		<item>surface</item>
+		<item>inner</item>
+	</string-array>
+
 	<string-array name="tip_color">
 		<item>Same color as content</item>
 		<item>Customize</item>

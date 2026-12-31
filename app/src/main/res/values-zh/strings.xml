@@ -1250,4 +1250,5 @@
     <string name="set_surface_mode">设为表模式</string>
     <string name="switched_to_inner_mode">已切换为里模式</string>
     <string name="switched_to_surface_mode">已切换为表模式</string>
+    <string name="default_start_mode">启动默认模式</string>
 </resources>
