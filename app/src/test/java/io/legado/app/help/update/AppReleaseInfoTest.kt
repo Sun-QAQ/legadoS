@@ -151,4 +151,52 @@ class AppReleaseInfoTest {
             assertEquals("未找到适配当前设备的安装包", e.message)
         }
     }
+
+    @Test
+    fun webFallbackParsesTagNoteAndMultiAbiAssets() {
+        val tag = AppUpdateGitHub.extractTagFromReleaseUrl(
+            "https://github.com/Sun-QAQ/legadoS/releases/tag/v3.26.123117?from=latest"
+        )
+        assertEquals("v3.26.123117", tag)
+
+        val releaseHtml = """
+            <html><body>
+            <div class="markdown-body">
+              <h2>更新内容（v3.26.123117）</h2>
+              <ul>
+                <li>新增表/里模式</li>
+                <li>修复更新检查 403</li>
+              </ul>
+            </div>
+            </body></html>
+        """.trimIndent()
+        val note = AppUpdateGitHub.parseReleaseNoteFromHtml(releaseHtml)
+        assertTrue(note.contains("更新内容（v3.26.123117）"))
+        assertTrue(note.contains("新增表/里模式"))
+        assertTrue(note.contains("修复更新检查 403"))
+
+        val assetsHtml = """
+            <ul>
+              <li><a href="/Sun-QAQ/legadoS/releases/download/v3.26.123117/legado_app_3.26.123117.apk">universal</a></li>
+              <li><a href="/Sun-QAQ/legadoS/releases/download/v3.26.123117/legado_app_arm64-v8a_3.26.123117.apk">arm64</a></li>
+              <li><a href="/Sun-QAQ/legadoS/releases/download/v3.26.123117/legado_app_armeabi-v7a_3.26.123117.apk">armv7</a></li>
+              <li><a href="/Sun-QAQ/legadoS/releases/download/v3.26.123117/legado_app_3.26.123117.apk.sha256">sha256</a></li>
+            </ul>
+        """.trimIndent()
+        val releases = AppUpdateGitHub.parseExpandedAssetsHtml(assetsHtml, note)
+        assertEquals(3, releases.size)
+
+        val update = AppUpdateGitHub.selectUpdate(
+            releases = releases,
+            currentVersionName = "3.26.123016",
+            supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
+        )
+        assertEquals("3.26.123117", update.tagName)
+        assertEquals("legado_app_arm64-v8a_3.26.123117.apk", update.fileName)
+        assertEquals(
+            "https://github.com/Sun-QAQ/legadoS/releases/download/v3.26.123117/legado_app_arm64-v8a_3.26.123117.apk",
+            update.downloadUrl
+        )
+        assertEquals(note, update.updateLog)
+    }
 }
