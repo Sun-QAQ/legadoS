@@ -16,6 +16,7 @@ import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.databinding.ActivityRandomRecommendConfigBinding
 import io.legado.app.databinding.ItemRandomRecommendSourceBinding
 import io.legado.app.help.source.exploreKinds
@@ -59,7 +60,7 @@ class RandomRecommendConfigActivity : BaseActivity<ActivityRandomRecommendConfig
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
         binding.recyclerView.applyNavigationBarPadding()
         lifecycleScope.launch {
-            appDb.bookSourceDao.flowExplore().collect {
+            InnerModeConfig.filterBookSourcePartsFlow(appDb.bookSourceDao.flowExplore()).collect {
                 sources = it
                 updateGroupTabs()
                 updateSources()

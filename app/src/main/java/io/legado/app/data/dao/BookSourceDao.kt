@@ -26,7 +26,7 @@ interface BookSourceDao {
     @Query(
         """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
         (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
-        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl, innerMode
         from book_sources
         where bookSourceName like '%' || :searchKey || '%'
         or bookSourceGroup like '%' || :searchKey || '%'
@@ -49,7 +49,7 @@ interface BookSourceDao {
     @Query(
         """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
         (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
-        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl, innerMode
         from book_sources
         where enabled = 1
         and (bookSourceName like '%' || :searchKey || '%'
@@ -189,7 +189,7 @@ interface BookSourceDao {
     @get:Query(
         """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
         (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
-        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl, innerMode
         from book_sources
         where enabled = 1
         and trim(bookUrlPattern) <> ''
@@ -234,7 +234,7 @@ interface BookSourceDao {
     @get:Query(
         """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
         (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
-        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl, innerMode
         from book_sources
         where enabled = 1 and bookSourceType = 0 order by customOrder"""
     )
@@ -297,6 +297,41 @@ interface BookSourceDao {
         from book_sources group by customOrder having count(customOrder) > 1)"""
     )
     val hasDuplicateOrder: Boolean
+
+    @Query("select bookSourceUrl from book_sources where innerMode = 1")
+    fun flowInnerModeUrls(): Flow<List<String>>
+
+    @Query("select bookSourceUrl from book_sources where innerMode = 1")
+    fun getInnerModeUrls(): List<String>
+
+    @Query("select distinct bookSourceGroup from book_sources where innerMode != 1 and trim(bookSourceGroup) <> ''")
+    fun flowSurfaceGroupsUnProcessed(): Flow<List<String>>
+
+    @Query(
+        """select distinct bookSourceGroup from book_sources 
+        where enabled = 1 and innerMode != 1 and trim(bookSourceGroup) <> ''"""
+    )
+    fun flowSurfaceEnabledGroupsUnProcessed(): Flow<List<String>>
+
+    @Query(
+        """select distinct bookSourceGroup from book_sources 
+        where enabledExplore = 1 
+        and innerMode != 1
+        and trim(exploreUrl) <> '' 
+        and trim(bookSourceGroup) <> ''
+        order by customOrder"""
+    )
+    fun flowSurfaceExploreGroupsUnProcessed(): Flow<List<String>>
+
+    @Query("update book_sources set innerMode = :innerMode where bookSourceUrl = :bookSourceUrl")
+    fun setInnerMode(bookSourceUrl: String, innerMode: Int)
+
+    @Transaction
+    fun setInnerMode(innerMode: Int, bookSources: List<BookSourcePart>) {
+        for (bs in bookSources) {
+            setInnerMode(bs.bookSourceUrl, innerMode)
+        }
+    }
 
     @Query("update book_sources set enabled = :enable where bookSourceUrl = :bookSourceUrl")
     fun enable(bookSourceUrl: String, enable: Boolean)
@@ -364,20 +399,23 @@ interface BookSourceDao {
 
     fun allEnabledGroups(): List<String> = dealGroups(allEnabledGroupsUnProcessed)
 
-    fun flowGroups(): Flow<List<String>> {
-        return flowGroupsUnProcessed().map { list ->
+    fun flowGroups(includeInner: Boolean = true): Flow<List<String>> {
+        val sourceFlow = if (includeInner) flowGroupsUnProcessed() else flowSurfaceGroupsUnProcessed()
+        return sourceFlow.map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }
 
-    fun flowExploreGroups(): Flow<List<String>> {
-        return flowExploreGroupsUnProcessed().map { list ->
+    fun flowExploreGroups(includeInner: Boolean = true): Flow<List<String>> {
+        val sourceFlow = if (includeInner) flowExploreGroupsUnProcessed() else flowSurfaceExploreGroupsUnProcessed()
+        return sourceFlow.map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }
 
-    fun flowEnabledGroups(): Flow<List<String>> {
-        return flowEnabledGroupsUnProcessed().map { list ->
+    fun flowEnabledGroups(includeInner: Boolean = true): Flow<List<String>> {
+        val sourceFlow = if (includeInner) flowEnabledGroupsUnProcessed() else flowSurfaceEnabledGroupsUnProcessed()
+        return sourceFlow.map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }

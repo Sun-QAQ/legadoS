@@ -29,6 +29,7 @@ import io.legado.app.help.book.getExportFileName
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.tryParesExportFileName
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -244,7 +245,10 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     private fun initBookData() {
         booksFlowJob?.cancel()
         booksFlowJob = lifecycleScope.launch {
-            appDb.bookDao.flowByGroup(groupId).map { books ->
+            InnerModeConfig.filterBooksFlow(
+                appDb.bookDao.flowByGroup(groupId),
+                appDb.bookSourceDao.flowInnerModeUrls()
+            ).map { books ->
                 val booksDownload = books.filter {
                     !it.isAudio
                 }
@@ -262,7 +266,9 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                     else -> booksDownload.sortedByDescending { it.durChapterTime }
                 }
             }.flowWithLifecycleAndDatabaseChange(
-                lifecycle, table = AppDatabase.BOOK_TABLE_NAME
+                lifecycle,
+                table = AppDatabase.BOOK_TABLE_NAME,
+                extraTables = arrayOf(AppDatabase.BOOK_SOURCE_TABLE_NAME)
             ).catch {
                 AppLog.put("缓存管理界面获取书籍列表失败\n${it.localizedMessage}", it)
             }.flowOn(IO).conflate().collect { books ->

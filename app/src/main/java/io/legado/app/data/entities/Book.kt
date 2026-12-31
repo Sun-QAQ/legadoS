@@ -122,7 +122,10 @@ data class Book(
     var readConfig: ReadConfig? = null,
     //同步时间
     @ColumnInfo(defaultValue = "0")
-    var syncTime: Long = 0L
+    var syncTime: Long = 0L,
+    // 里模式标记（本地书籍单独配置），0 表/里模式均显示，1 仅里模式显示
+    @ColumnInfo(defaultValue = "0")
+    var innerMode: Int = 0
 ) : Parcelable, BaseBook {
 
     override fun equals(other: Any?): Boolean {

@@ -201,6 +201,11 @@ class BookInfoActivity :
             viewModel.bookSource != null
         menu.findItem(R.id.menu_split_long_chapter)?.isVisible =
             viewModel.bookData.value?.isLocalTxt ?: false
+        menu.findItem(R.id.menu_inner_mode)?.let { item ->
+            val currentBook = viewModel.bookData.value
+            item.isVisible = currentBook?.isLocal ?: false
+            item.isChecked = currentBook?.innerMode == 1
+        }
         menu.findItem(R.id.menu_upload)?.isVisible =
             viewModel.bookData.value?.isLocal ?: false
         menu.findItem(R.id.menu_delete_alert)?.isChecked =
@@ -270,6 +275,19 @@ class BookInfoActivity :
                 }
                 item.isChecked = !item.isChecked
                 if (!item.isChecked) longToastOnUi(R.string.need_more_time_load_content)
+            }
+
+            R.id.menu_inner_mode -> {
+                viewModel.getBook()?.let {
+                    if (it.isLocal) {
+                        val nextInner = if (it.innerMode == 1) 0 else 1
+                        it.innerMode = nextInner
+                        item.isChecked = nextInner == 1
+                        if (viewModel.inBookshelf) {
+                            viewModel.saveBook(it)
+                        }
+                    }
+                }
             }
 
             R.id.menu_delete_alert -> LocalConfig.bookInfoDeleteAlert = !item.isChecked

@@ -1217,4 +1217,11 @@
     <string name="help_detail_copy_all">Copy full text</string>
     <string name="help_detail_scroll_top">Back to top</string>
     <string name="help_detail_load_error">Failed to load help document</string>
+    <string name="inner_mode">Inner mode</string>
+    <string name="surface_mode">Surface mode</string>
+    <string name="inner_mode_only">Inner mode only</string>
+    <string name="set_inner_mode">Set inner mode</string>
+    <string name="set_surface_mode">Set surface mode</string>
+    <string name="switched_to_inner_mode">Switched to inner mode</string>
+    <string name="switched_to_surface_mode">Switched to surface mode</string>
 </resources>

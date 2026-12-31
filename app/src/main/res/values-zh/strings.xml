@@ -1243,4 +1243,11 @@
     <string name="eye_page_midpoint_failed">中间视线校验未通过，可能被识别为顶部或底部，请保持姿势稳定并只注视圆点，重新校准</string>
     <string name="eye_page_gaze_too_close">上下视线区分不明显，请注视圆点并保持头部稳定</string>
     <string name="eye_page_calibration_detail">视线校准未完成：%1$s</string>
+    <string name="inner_mode">里模式</string>
+    <string name="surface_mode">表模式</string>
+    <string name="inner_mode_only">仅里模式显示</string>
+    <string name="set_inner_mode">设为里模式</string>
+    <string name="set_surface_mode">设为表模式</string>
+    <string name="switched_to_inner_mode">已切换为里模式</string>
+    <string name="switched_to_surface_mode">已切换为表模式</string>
 </resources>

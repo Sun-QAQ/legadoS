@@ -17,6 +17,7 @@ import io.legado.app.databinding.DialogBookshelfConfigBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.ThemeDrawables
 import io.legado.app.ui.about.AppLogDialog
@@ -34,6 +35,7 @@ import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.checkByIndex
 import io.legado.app.utils.getCheckedIndex
 import io.legado.app.utils.isAbsUrl
+import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.readText
 import io.legado.app.utils.sendToClip
@@ -79,6 +81,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     abstract val books: List<Book>
 
     private var groupsLiveData: LiveData<List<BookGroup>>? = null
+    private var innerModeMenuItem: MenuItem? = null
     private val waitDialog by lazy {
         WaitDialog(requireContext()).apply {
             setOnCancelListener {
@@ -91,6 +94,14 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         menuInflater.inflate(R.menu.main_bookshelf, menu)
+        innerModeMenuItem = menu.findItem(R.id.menu_toggle_inner_mode)
+        updateInnerModeMenuTitle()
+    }
+
+    private fun updateInnerModeMenuTitle() {
+        innerModeMenuItem?.setTitle(
+            if (InnerModeConfig.isInnerMode) R.string.surface_mode else R.string.inner_mode
+        )
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem) {
@@ -125,6 +136,13 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
             R.id.menu_import_bookshelf -> importBookshelfAlert(groupId)
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
+            R.id.menu_toggle_inner_mode -> {
+                val isInner = InnerModeConfig.toggle()
+                updateInnerModeMenuTitle()
+                toastOnUi(
+                    if (isInner) R.string.switched_to_inner_mode else R.string.switched_to_surface_mode
+                )
+            }
         }
     }
 
@@ -142,6 +160,9 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     abstract fun upSort()
 
     override fun observeLiveBus() {
+        observeEvent<Boolean>(EventBus.INNER_MODE_CHANGED) {
+            updateInnerModeMenuTitle()
+        }
         viewModel.addBookProgressLiveData.observe(this) { count ->
             if (count < 0) {
                 waitDialog.dismiss()

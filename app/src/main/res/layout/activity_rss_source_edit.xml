@@ -51,6 +51,14 @@
                 android:text="@string/auto_save_cookie"
                 tools:ignore="TouchTargetSizeCheck" />
 
+            <io.legado.app.lib.theme.view.ThemeCheckBox
+                android:id="@+id/cb_inner_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="false"
+                android:text="@string/inner_mode_only"
+                tools:ignore="TouchTargetSizeCheck" />
+
         </LinearLayout>
 
     </HorizontalScrollView>

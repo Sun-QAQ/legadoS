@@ -21,6 +21,7 @@ import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.primaryStr
 import io.legado.app.help.book.releaseHtmlData
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.help.config.SourceConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.source.SourceHelp
@@ -195,12 +196,18 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
             _changeSourceProgress.value = 0 to ""
             val searchGroup = AppConfig.searchGroup
             if (searchGroup.isBlank()) {
-                bookSourceParts.addAll(appDb.bookSourceDao.allEnabledPart)
+                bookSourceParts.addAll(
+                    InnerModeConfig.filterBookSourceParts(appDb.bookSourceDao.allEnabledPart)
+                )
             } else {
-                val sources = appDb.bookSourceDao.getEnabledPartByGroup(searchGroup)
+                val sources = InnerModeConfig.filterBookSourceParts(
+                    appDb.bookSourceDao.getEnabledPartByGroup(searchGroup)
+                )
                 if (sources.isEmpty()) {
                     AppConfig.searchGroup = ""
-                    bookSourceParts.addAll(appDb.bookSourceDao.allEnabledPart)
+                    bookSourceParts.addAll(
+                        InnerModeConfig.filterBookSourceParts(appDb.bookSourceDao.allEnabledPart)
+                    )
                 } else {
                     bookSourceParts.addAll(sources)
                 }
@@ -397,7 +404,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
     }
 
     private fun getDbSearchBooks(): List<SearchBook> {
-        return if (screenKey.isEmpty()) {
+        val books = if (screenKey.isEmpty()) {
             if (AppConfig.changeSourceCheckAuthor) {
                 appDb.searchBookDao.changeSourceByGroup(
                     name, author, AppConfig.searchGroup
@@ -418,6 +425,9 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
                 )
             }
         }
+        if (InnerModeConfig.isInnerMode) return books
+        val innerUrls = appDb.bookSourceDao.getInnerModeUrls().toHashSet()
+        return books.filter { it.origin !in innerUrls }
     }
 
     /**

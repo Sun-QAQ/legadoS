@@ -55,6 +55,9 @@ data class BookSource(
     // 启用发现
     @ColumnInfo(defaultValue = "1")
     var enabledExplore: Boolean = true,
+    // 里模式标记，0 表/里模式均显示，1 仅里模式显示
+    @ColumnInfo(defaultValue = "0")
+    var innerMode: Int = 0,
     // js库
     override var jsLib: String? = null,
     // 启用okhttp CookieJAr 自动保存每次请求的cookie
@@ -245,6 +248,7 @@ data class BookSource(
                 && customOrder == source.customOrder
                 && enabled == source.enabled
                 && enabledExplore == source.enabledExplore
+                && innerMode == source.innerMode
                 && enabledCookieJar == source.enabledCookieJar
                 && equal(variableComment, source.variableComment)
                 && equal(concurrentRate, source.concurrentRate)

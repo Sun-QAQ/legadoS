@@ -33,6 +33,16 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_set_inner_mode"
+        android:title="@string/set_inner_mode"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_set_surface_mode"
+        android:title="@string/set_surface_mode"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_top_sel"
         android:title="@string/selection_to_top"
         app:showAsAction="never" />

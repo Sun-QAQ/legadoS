@@ -91,6 +91,15 @@
                     android:entries="@array/book_type"
                     android:theme="@style/Spinner" />
 
+                <io.legado.app.lib.theme.view.ThemeCheckBox
+                    android:id="@+id/cb_inner_mode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:checked="false"
+                    android:text="@string/inner_mode_only"
+                    android:visibility="gone" />
+
             </LinearLayout>
 
             <io.legado.app.ui.widget.text.TextInputLayout

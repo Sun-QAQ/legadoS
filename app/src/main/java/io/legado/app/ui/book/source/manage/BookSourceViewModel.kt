@@ -101,6 +101,12 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
         }
     }
 
+    fun setInnerModeSelection(sources: List<BookSourcePart>, innerMode: Int) {
+        execute {
+            appDb.bookSourceDao.setInnerMode(innerMode, sources)
+        }
+    }
+
     fun selectionAddToGroups(sources: List<BookSourcePart>, groups: String) {
         execute {
             val array = sources.map {

@@ -79,6 +79,15 @@ class RssSourceViewModel(application: Application) : BaseViewModel(application) 
         }
     }
 
+    fun setInnerModeSelection(sources: List<RssSource>, innerMode: Int) {
+        execute {
+            val array = Array(sources.size) {
+                sources[it].copy(innerMode = innerMode)
+            }
+            appDb.rssSourceDao.update(*array)
+        }
+    }
+
     fun saveToFile(sources: List<RssSource>, success: (file: File) -> Unit) {
         execute {
             val path = "${context.filesDir}/shareRssSource.json"

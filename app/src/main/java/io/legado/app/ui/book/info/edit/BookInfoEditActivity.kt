@@ -6,6 +6,7 @@ import android.view.Menu
 import android.view.MenuItem
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
@@ -112,6 +113,8 @@ class BookInfoEditActivity :
                 else -> 0
             }
         )
+        cbInnerMode.isVisible = book.isLocal
+        cbInnerMode.isChecked = book.innerMode == 1
         tieCoverUrl.setText(book.getDisplayCover())
         tieBookIntro.setText(book.getDisplayIntro())
         upCover()
@@ -141,6 +144,9 @@ class BookInfoEditActivity :
         }
         book.removeType(BookType.local, BookType.image, BookType.audio, BookType.text)
         book.addType(bookType)
+        if (book.isLocal) {
+            book.innerMode = if (cbInnerMode.isChecked) 1 else 0
+        }
         val customCoverUrl = tieCoverUrl.text?.toString()
         book.customCoverUrl = if (customCoverUrl == book.coverUrl) null else customCoverUrl
         val customIntro = tieBookIntro.text?.toString()

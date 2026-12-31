@@ -67,6 +67,12 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_inner_mode"
+        android:title="@string/inner_mode_only"
+        android:checkable="true"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_delete_alert"
         android:title="@string/delete_alert"
         android:checkable="true"

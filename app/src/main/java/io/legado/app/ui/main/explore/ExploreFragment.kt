@@ -27,6 +27,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.databinding.DialogExploreSourceMenuBinding
 import io.legado.app.databinding.FragmentExploreBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -47,11 +48,13 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
@@ -162,10 +165,14 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         })
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun initGroupData() {
         initGroupTabs()
         viewLifecycleOwner.lifecycleScope.launch {
-            appDb.bookSourceDao.flowExploreGroups()
+            InnerModeConfig.isInnerModeFlow
+                .flatMapLatest { includeInner ->
+                    appDb.bookSourceDao.flowExploreGroups(includeInner)
+                }
                 .flowWithLifecycleAndDatabaseChange(
                     viewLifecycleOwner.lifecycle,
                     Lifecycle.State.RESUMED,
@@ -178,6 +185,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     groups.addAll(it)
                     if (selectedGroup != null && !groups.contains(selectedGroup)) {
                         selectedGroup = null
+                        upExploreData()
                     }
                     upGroupTabs()
                     delay(500)
@@ -254,11 +262,12 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             else -> appDb.bookSourceDao.flowExplore()
         }
         exploreFlowJob = viewLifecycleOwner.lifecycleScope.launch {
-            sourceFlow.flowWithLifecycleAndDatabaseChange(
-                viewLifecycleOwner.lifecycle,
-                Lifecycle.State.RESUMED,
-                AppDatabase.BOOK_SOURCE_TABLE_NAME
-            ).catch {
+            InnerModeConfig.filterBookSourcePartsFlow(sourceFlow)
+                .flowWithLifecycleAndDatabaseChange(
+                    viewLifecycleOwner.lifecycle,
+                    Lifecycle.State.RESUMED,
+                    AppDatabase.BOOK_SOURCE_TABLE_NAME
+                ).catch {
                 AppLog.put("发现界面更新数据出错", it)
             }.conflate().flowOn(IO).collect {
                 binding.tvSourceCount.text = getString(R.string.explore_source_count, it.size)

@@ -37,4 +37,5 @@ object EventBus {
     const val READ_ALOUD_PLAY = "readAloudPlay"
     const val EXPORT_BOOK = "exportBook"
     const val PLAY_MODE_CHANGED = "playModeChanged"
+    const val INNER_MODE_CHANGED = "innerModeChanged"
 }

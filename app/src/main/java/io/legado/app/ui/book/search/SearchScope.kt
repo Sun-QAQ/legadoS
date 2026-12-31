@@ -6,6 +6,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.utils.splitNotBlank
 import splitties.init.appCtx
 
@@ -107,18 +108,22 @@ data class SearchScope(
     fun getBookSourceParts(): List<BookSourcePart> {
         val list = hashSetOf<BookSourcePart>()
         if (scope.isEmpty()) {
-            list.addAll(appDb.bookSourceDao.allEnabledPart)
+            list.addAll(InnerModeConfig.filterBookSourceParts(appDb.bookSourceDao.allEnabledPart))
         } else {
             if (scope.contains("::")) {
                 scope.substringAfter("::").let {
                     appDb.bookSourceDao.getBookSourcePart(it)?.let { source ->
-                        list.add(source)
+                        if (InnerModeConfig.isSourceVisible(source.innerMode)) {
+                            list.add(source)
+                        }
                     }
                 }
             } else {
                 val oldScope = scope.splitNotBlank(",")
                 val newScope = oldScope.filter {
-                    val bookSources = appDb.bookSourceDao.getEnabledPartByGroup(it)
+                    val bookSources = InnerModeConfig.filterBookSourceParts(
+                        appDb.bookSourceDao.getEnabledPartByGroup(it)
+                    )
                     list.addAll(bookSources)
                     bookSources.isNotEmpty()
                 }
@@ -129,7 +134,7 @@ data class SearchScope(
             }
             if (fallbackToAllSources && list.isEmpty()) {
                 scope = ""
-                appDb.bookSourceDao.allEnabledPart.let {
+                InnerModeConfig.filterBookSourceParts(appDb.bookSourceDao.allEnabledPart).let {
                     if (it.isNotEmpty()) {
                         stateLiveData.postValue(scope)
                         list.addAll(it)

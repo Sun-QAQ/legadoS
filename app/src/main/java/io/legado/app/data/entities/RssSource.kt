@@ -25,6 +25,9 @@ data class RssSource(
     var sourceComment: String? = null,
     // 是否启用
     var enabled: Boolean = true,
+    // 里模式标记，0 表/里模式均显示，1 仅里模式显示
+    @ColumnInfo(defaultValue = "0")
+    var innerMode: Int = 0,
     // 自定义变量说明
     var variableComment: String? = null,
     // js库
@@ -116,6 +119,7 @@ data class RssSource(
                 && equal(sourceName, source.sourceName)
                 && equal(sourceIcon, source.sourceIcon)
                 && enabled == source.enabled
+                && innerMode == source.innerMode
                 && equal(sourceGroup, source.sourceGroup)
                 && enabledCookieJar == source.enabledCookieJar
                 && equal(sourceComment, source.sourceComment)

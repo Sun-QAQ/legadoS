@@ -255,6 +255,7 @@ class BookSourceEditActivity :
             binding.cbIsEnable.isChecked = it.enabled
             binding.cbIsEnableExplore.isChecked = it.enabledExplore
             binding.cbIsEnableCookie.isChecked = it.enabledCookieJar ?: false
+            binding.cbInnerMode.isChecked = it.innerMode == 1
             binding.spType.setSelection(
                 when (it.bookSourceType) {
                     BookSourceType.video -> 4
@@ -382,6 +383,7 @@ class BookSourceEditActivity :
         source.enabled = binding.cbIsEnable.isChecked
         source.enabledExplore = binding.cbIsEnableExplore.isChecked
         source.enabledCookieJar = binding.cbIsEnableCookie.isChecked
+        source.innerMode = if (binding.cbInnerMode.isChecked) 1 else 0
         source.bookSourceType = when (binding.spType.selectedItemPosition) {
             4 -> BookSourceType.video
             3 -> BookSourceType.file

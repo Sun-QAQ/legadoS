@@ -3,6 +3,7 @@ package io.legado.app.utils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.data.appDb
+import io.legado.app.help.config.InnerModeConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
@@ -12,10 +13,12 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.sync.Semaphore
@@ -131,11 +134,14 @@ fun <T> Flow<T>.flowWithLifecycleFirst(
 fun <T> Flow<T>.flowWithLifecycleAndDatabaseChange(
     lifecycle: Lifecycle,
     minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
-    table: String
+    table: String,
+    vararg extraTables: String
 ): Flow<T> = callbackFlow {
     var update = 0
-    val channel = appDb.invalidationTracker
-        .createFlow(table)
+    val channel = merge(
+        appDb.invalidationTracker.createFlow(table, *extraTables),
+        InnerModeConfig.isInnerModeFlow.drop(1)
+    )
         .conflate()
         .onEach { update++ }
         .produceIn(this)
@@ -154,12 +160,15 @@ fun <T> Flow<T>.flowWithLifecycleAndDatabaseChange(
 fun <T> Flow<T>.flowWithLifecycleAndDatabaseChangeFirst(
     lifecycle: Lifecycle,
     minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
-    table: String
+    table: String,
+    vararg extraTables: String
 ): Flow<T> = callbackFlow {
     var update = 0
     val isActive = lifecycle.currentState.isAtLeast(minActiveState)
-    val channel = appDb.invalidationTracker
-        .createFlow(table, emitInitialState = isActive)
+    val channel = merge(
+        appDb.invalidationTracker.createFlow(table, *extraTables, emitInitialState = isActive),
+        InnerModeConfig.isInnerModeFlow.drop(1)
+    )
         .conflate()
         .onEach { update++ }
         .produceIn(this)

@@ -82,4 +82,10 @@
         android:title="@string/log"
         app:showAsAction="never" />
 
+    <item
+        android:id="@+id/menu_toggle_inner_mode"
+        android:icon="@drawable/ic_visibility_off"
+        android:title="@string/inner_mode"
+        app:showAsAction="never" />
+
 </menu>

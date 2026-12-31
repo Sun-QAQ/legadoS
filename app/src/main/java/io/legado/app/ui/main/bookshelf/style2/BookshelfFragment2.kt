@@ -19,6 +19,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBookshelf2Binding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.book.group.GroupEditDialog
 import io.legado.app.ui.book.info.BookInfoActivity
@@ -141,11 +142,18 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         }
         booksFlowJob?.cancel()
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
+            val innerUrlsFlow = appDb.bookSourceDao.flowInnerModeUrls()
             val dataFlow = if (groupId == BookGroup.IdRoot) {
                 // Load folder contents once per database update, never from a recycled row.
                 combine(
-                    appDb.bookDao.flowByGroup(BookGroup.IdRoot),
-                    appDb.bookDao.flowByGroup(BookGroup.IdAll),
+                    InnerModeConfig.filterBooksFlow(
+                        appDb.bookDao.flowByGroup(BookGroup.IdRoot),
+                        innerUrlsFlow
+                    ),
+                    InnerModeConfig.filterBooksFlow(
+                        appDb.bookDao.flowByGroup(BookGroup.IdAll),
+                        innerUrlsFlow
+                    ),
                     appDb.bookGroupDao.flowAll(),
                     shownGroups
                 ) { rootBooks, allBooks, allGroups, visibleGroups ->
@@ -156,7 +164,10 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                     })
                 }
             } else {
-                appDb.bookDao.flowByGroup(groupId).map { ShelfData(it) }
+                InnerModeConfig.filterBooksFlow(
+                    appDb.bookDao.flowByGroup(groupId),
+                    innerUrlsFlow
+                ).map { ShelfData(it) }
             }
             dataFlow.map { data ->
                 data.copy(

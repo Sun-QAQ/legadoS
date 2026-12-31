@@ -125,6 +125,21 @@ interface RssSourceDao {
     @Query("select exists(select 1 from rssSources where sourceUrl = :key)")
     fun has(key: String): Boolean
 
+    @Query("select sourceUrl from rssSources where innerMode = 1")
+    fun flowInnerModeUrls(): Flow<List<String>>
+
+    @Query("select sourceUrl from rssSources where innerMode = 1")
+    fun getInnerModeUrls(): List<String>
+
+    @Query("select distinct sourceGroup from rssSources where innerMode != 1 and trim(sourceGroup) <> ''")
+    fun flowSurfaceGroupsUnProcessed(): Flow<List<String>>
+
+    @Query("select distinct sourceGroup from rssSources where innerMode != 1 and trim(sourceGroup) <> '' and enabled = 1")
+    fun flowSurfaceEnabledGroupsUnProcessed(): Flow<List<String>>
+
+    @Query("update rssSources set innerMode = :innerMode where sourceUrl = :sourceUrl")
+    fun setInnerMode(sourceUrl: String, innerMode: Int)
+
     @Query("update rssSources set enabled = :enable where sourceUrl = :sourceUrl")
     fun enable(sourceUrl: String, enable: Boolean)
 
@@ -142,14 +157,16 @@ interface RssSourceDao {
 
     fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
 
-    fun flowGroups(): Flow<List<String>> {
-        return flowGroupsUnProcessed().map { list ->
+    fun flowGroups(includeInner: Boolean = true): Flow<List<String>> {
+        val sourceFlow = if (includeInner) flowGroupsUnProcessed() else flowSurfaceGroupsUnProcessed()
+        return sourceFlow.map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }
 
-    fun flowEnabledGroups(): Flow<List<String>> {
-        return flowEnabledGroupsUnProcessed().map { list ->
+    fun flowEnabledGroups(includeInner: Boolean = true): Flow<List<String>> {
+        val sourceFlow = if (includeInner) flowEnabledGroupsUnProcessed() else flowSurfaceEnabledGroupsUnProcessed()
+        return sourceFlow.map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }
