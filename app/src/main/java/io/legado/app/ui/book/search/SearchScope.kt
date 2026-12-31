@@ -57,8 +57,18 @@ data class SearchScope(
         return scope.contains("::")
     }
 
+    private fun isHiddenSingleSource(): Boolean {
+        if (InnerModeConfig.isInnerMode || !scope.contains("::")) return false
+        val url = scope.substringAfter("::")
+        val source = appDb.bookSourceDao.getBookSourcePart(url) ?: return false
+        return !InnerModeConfig.isSourceVisible(source.innerMode)
+    }
+
     val display: String
         get() {
+            if (isHiddenSingleSource()) {
+                return appCtx.getString(R.string.all_source)
+            }
             if (scope.contains("::")) {
                 return scope.substringBefore("::")
             }
@@ -73,6 +83,9 @@ data class SearchScope(
      */
     val displayNames: List<String>
         get() {
+            if (isHiddenSingleSource()) {
+                return emptyList()
+            }
             val list = arrayListOf<String>()
             if (scope.contains("::")) {
                 list.add(scope.substringBefore("::"))

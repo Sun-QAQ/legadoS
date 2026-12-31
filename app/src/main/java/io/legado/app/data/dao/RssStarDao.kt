@@ -13,6 +13,17 @@ interface RssStarDao {
     @Query("select `group` from rssStars group by `group` order by `group`")
     fun flowGroups(): Flow<List<String>>
 
+    @Query(
+        """select `group` from rssStars
+        where origin not in (select sourceUrl from rssSources where innerMode = 1)
+        group by `group` order by `group`"""
+    )
+    fun flowSurfaceGroups(): Flow<List<String>>
+
+    fun flowGroups(includeInner: Boolean): Flow<List<String>> {
+        return if (includeInner) flowGroups() else flowSurfaceGroups()
+    }
+
     @Query("select * from rssStars where `group` = :group order by starTime desc")
     fun flowByGroup(group: String): Flow<List<RssStar>>
 

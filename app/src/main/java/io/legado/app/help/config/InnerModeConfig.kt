@@ -5,6 +5,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.RssSource
+import io.legado.app.data.entities.RssStar
 import io.legado.app.help.book.isLocal
 import io.legado.app.utils.postEvent
 import kotlinx.coroutines.flow.Flow
@@ -104,6 +105,15 @@ object InnerModeConfig {
         return sources.filter { isSourceVisible(it.innerMode, false) }
     }
 
+    fun filterRssStars(
+        stars: List<RssStar>,
+        innerRssSourceUrls: Set<String>,
+        isInnerModeActive: Boolean = isInnerMode
+    ): List<RssStar> {
+        if (isInnerModeActive) return stars
+        return stars.filter { it.origin !in innerRssSourceUrls }
+    }
+
     fun filterBooksFlow(
         booksFlow: Flow<List<Book>>,
         innerBookSourceUrlsFlow: Flow<List<String>>
@@ -135,6 +145,23 @@ object InnerModeConfig {
     ): Flow<List<RssSource>> {
         return combine(sourcesFlow, isInnerModeFlow) { sources, innerModeActive ->
             filterRssSources(sources, innerModeActive)
+        }
+    }
+
+    fun filterRssStarsFlow(
+        starsFlow: Flow<List<RssStar>>,
+        innerRssSourceUrlsFlow: Flow<List<String>>
+    ): Flow<List<RssStar>> {
+        return combine(
+            starsFlow,
+            innerRssSourceUrlsFlow,
+            isInnerModeFlow
+        ) { stars, innerUrls, innerModeActive ->
+            if (innerModeActive) {
+                stars
+            } else {
+                filterRssStars(stars, innerUrls.toHashSet(), false)
+            }
         }
     }
 }

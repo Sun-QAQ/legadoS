@@ -12,6 +12,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssStar
 import io.legado.app.databinding.FragmentRssArticlesBinding
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.rss.read.ReadRssActivity
 import io.legado.app.ui.widget.recycler.VerticalDivider
@@ -56,7 +57,10 @@ class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fr
     private fun loadArticles() {
         lifecycleScope.launch {
             val group = arguments?.getString("group") ?: "默认分组"
-            appDb.rssStarDao.flowByGroup(group).catch {
+            InnerModeConfig.filterRssStarsFlow(
+                appDb.rssStarDao.flowByGroup(group),
+                appDb.rssSourceDao.flowInnerModeUrls()
+            ).catch {
                 AppLog.put("订阅文章界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(IO).collect {
                 adapter.setItems(it)

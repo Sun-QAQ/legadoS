@@ -21,6 +21,7 @@ import io.legado.app.help.book.isUpError
 import io.legado.app.help.book.removeType
 import io.legado.app.help.book.sync
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadBook
 import io.legado.app.model.webBook.WebBook
@@ -90,7 +91,11 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
 
     fun upAllBookToc() {
         execute {
-            addToWaitUp(appDb.bookDao.hasUpdateBooks)
+            val books = InnerModeConfig.filterBooks(
+                appDb.bookDao.hasUpdateBooks,
+                appDb.bookSourceDao.getInnerModeUrls().toHashSet()
+            )
+            addToWaitUp(books)
         }
     }
 

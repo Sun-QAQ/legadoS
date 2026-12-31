@@ -7,6 +7,7 @@ import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.SearchBook
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.help.book.isNotShelf
 import io.legado.app.model.webBook.WebBook
 import kotlinx.coroutines.CancellationException
@@ -54,6 +55,12 @@ class RandomRecommendViewModel(application: Application) : BaseViewModel(applica
         loadJob = viewModelScope.launch {
             try {
                 val (result, failedCategories) = withContext(IO) {
+                    val visibleConfig = if (InnerModeConfig.isInnerMode) {
+                        config
+                    } else {
+                        val innerUrls = appDb.bookSourceDao.getInnerModeUrls().toHashSet()
+                        config.filterNot { it.sourceUrl in innerUrls }
+                    }
                     val loader = RandomRecommendLoader<RandomRecommendCategory, SearchBook>(
                         key = { book ->
                             if (book.author.isNotBlank()) listOf(book.name, book.author)
@@ -61,12 +68,16 @@ class RandomRecommendViewModel(application: Application) : BaseViewModel(applica
                         },
                         fetch = { category, page ->
                             val source = appDb.bookSourceDao.getBookSource(category.sourceUrl)
-                            check(source != null && source.enabledExplore) { "书源已删除或已关闭发现" }
+                            check(
+                                source != null &&
+                                    source.enabledExplore &&
+                                    InnerModeConfig.isSourceVisible(source.innerMode)
+                            ) { "书源已删除或已关闭发现" }
                             WebBook.exploreBookAwait(source, category.url, page)
                                 .filter { it.bookUrl.isNotBlank() && it.name.isNotBlank() }
                         }
                     )
-                    val result = loader.load(config)
+                    val result = loader.load(visibleConfig)
                     // BookInfoActivity resolves the selected book from this table.
                     appDb.searchBookDao.insert(*result.books.toTypedArray())
                     val sourceNames = result.failedCategories.map { it.sourceUrl }.distinct()

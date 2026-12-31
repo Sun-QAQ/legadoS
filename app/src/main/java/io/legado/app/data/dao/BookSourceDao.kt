@@ -255,6 +255,12 @@ interface BookSourceDao {
     )
     val allEnabledGroupsUnProcessed: List<String>
 
+    @get:Query(
+        """select distinct bookSourceGroup from book_sources 
+        where enabled = 1 and innerMode != 1 and trim(bookSourceGroup) <> ''"""
+    )
+    val allSurfaceEnabledGroupsUnProcessed: List<String>
+
     @Query("select * from book_sources where bookSourceUrl = :key")
     fun getBookSource(key: String): BookSource?
 
@@ -397,7 +403,8 @@ interface BookSourceDao {
 
     fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
 
-    fun allEnabledGroups(): List<String> = dealGroups(allEnabledGroupsUnProcessed)
+    fun allEnabledGroups(includeInner: Boolean = true): List<String> =
+        dealGroups(if (includeInner) allEnabledGroupsUnProcessed else allSurfaceEnabledGroupsUnProcessed)
 
     fun flowGroups(includeInner: Boolean = true): Flow<List<String>> {
         val sourceFlow = if (includeInner) flowGroupsUnProcessed() else flowSurfaceGroupsUnProcessed()

@@ -17,6 +17,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.databinding.DialogSearchScopeBinding
 import io.legado.app.databinding.ItemCheckBoxBinding
 import io.legado.app.databinding.ItemRadioButtonBinding
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.utils.applyDialogRoundedBackground
 import io.legado.app.utils.applyTint
@@ -112,7 +113,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
     private fun initData() {
         lifecycleScope.launch {
             groups = withContext(IO) {
-                appDb.bookSourceDao.allEnabledGroups()
+                appDb.bookSourceDao.allEnabledGroups(InnerModeConfig.isInnerMode)
             }
             upData()
         }
@@ -131,7 +132,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
     private fun upBookSource(searchKey: String? = null) {
         sourceFlowJob?.cancel()
         sourceFlowJob = lifecycleScope.launch {
-            when {
+            val rawFlow = when {
                 searchKey.isNullOrEmpty() -> {
                     appDb.bookSourceDao.flowAll()
                 }
@@ -139,7 +140,8 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
                 else -> {
                     appDb.bookSourceDao.flowSearch(searchKey)
                 }
-            }.flowWithLifecycleAndDatabaseChange(
+            }
+            InnerModeConfig.filterBookSourcePartsFlow(rawFlow).flowWithLifecycleAndDatabaseChange(
                 lifecycle,
                 table = AppDatabase.BOOK_SOURCE_TABLE_NAME
             ).catch {

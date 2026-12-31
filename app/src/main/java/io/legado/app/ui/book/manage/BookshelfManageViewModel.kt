@@ -13,6 +13,7 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
@@ -68,7 +69,7 @@ class BookshelfManageViewModel(application: Application) : BaseViewModel(applica
             val path = "${context.filesDir}/shareBookSource.json"
             FileUtils.delete(path)
             val file = FileUtils.createFileWithReplace(path)
-            val sources = appDb.bookDao.getAllUseBookSource()
+            val sources = InnerModeConfig.filterBookSources(appDb.bookDao.getAllUseBookSource())
             file.outputStream().buffered().use {
                 GSON.writeToOutputStream(it, sources)
             }

@@ -40,6 +40,7 @@ import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.storage.Backup
@@ -557,6 +558,21 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
         observeEvent<String>(PreferKey.threadCount) {
             viewModel.upPool()
+        }
+        observeEvent<Boolean>(EventBus.INNER_MODE_CHANGED) { isInner ->
+            if (!isInner) {
+                lifecycleScope.launch {
+                    val innerUrls = withContext(IO) {
+                        io.legado.app.data.appDb.rssSourceDao.getInnerModeUrls().toHashSet()
+                    }
+                    if (innerUrls.isNotEmpty()) {
+                        rssTabs.tabs
+                            .mapNotNull { it.sourceKey }
+                            .filter { it in innerUrls }
+                            .forEach { rssTabs.close(it) }
+                    }
+                }
+            }
         }
     }
 

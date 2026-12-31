@@ -5,6 +5,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.RssSource
+import io.legado.app.data.entities.RssStar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -130,5 +131,22 @@ class InnerModeFeatureTest {
 
         InnerModeConfig.setInnerMode(false, notify = false)
         assertEquals(listOf(localSurfaceBook), filteredFlow.first())
+    }
+
+    @Test
+    fun `表模式隐藏里订阅源对应的收藏文章，里模式全部显示`() = runBlocking {
+        val surfaceStar = RssStar(origin = "https://r1.test", link = "https://r1.test/1", title = "表收藏")
+        val innerStar = RssStar(origin = "https://r2.test", link = "https://r2.test/1", title = "里收藏")
+        val starsFlow = MutableStateFlow(listOf(surfaceStar, innerStar))
+        val innerUrlsFlow = MutableStateFlow(listOf("https://r2.test"))
+
+        val filteredFlow = InnerModeConfig.filterRssStarsFlow(starsFlow, innerUrlsFlow)
+        assertEquals(listOf(surfaceStar), filteredFlow.first())
+
+        InnerModeConfig.setInnerMode(true, notify = false)
+        assertEquals(listOf(surfaceStar, innerStar), filteredFlow.first())
+
+        InnerModeConfig.setInnerMode(false, notify = false)
+        assertEquals(listOf(surfaceStar), filteredFlow.first())
     }
 }

@@ -15,6 +15,7 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.databinding.ActivityRssFavoritesBinding
+import io.legado.app.help.config.InnerModeConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.utils.getCompatColor
@@ -22,9 +23,11 @@ import io.legado.app.utils.gone
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
@@ -116,9 +119,12 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
         return super.onCompatOptionsItemSelected(item)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun upFragments() {
         lifecycleScope.launch {
-            appDb.rssStarDao.flowGroups().catch {
+            InnerModeConfig.isInnerModeFlow.flatMapLatest { includeInner ->
+                appDb.rssStarDao.flowGroups(includeInner)
+            }.catch {
                 AppLog.put("订阅分组数据获取失败\n${it.localizedMessage}", it)
             }.distinctUntilChanged().flowOn(IO).collect {
                 groupList.clear()
