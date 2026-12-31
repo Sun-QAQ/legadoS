@@ -196,11 +196,11 @@ class CoverImageView @JvmOverloads constructor(
 
         // 左上书名（横排、左对齐、粗体、最多3行并自动省略）
         if (!BookCover.drawBookName || name.isNullOrBlank()) return
-        namePaint.textSize = viewWidth * 0.145f
+        namePaint.textSize = viewWidth * 0.12f
         namePaint.color = titleColor
         namePaint.style = Paint.Style.FILL
         val fm = namePaint.fontMetrics
-        val lineHeight = (fm.descent - fm.ascent) * 1.18f
+        val lineHeight = (fm.descent - fm.ascent) * 1.2f
         val maxBottom = authorTopY - viewHeight * 0.05f
         var currentBaseline = lineY + viewHeight * 0.075f - fm.ascent
         val lines = wrapTitleLines(name.orEmpty(), namePaint, contentWidth, maxLines = 3)
